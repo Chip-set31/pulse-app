@@ -112,6 +112,7 @@ const RENDER = {
 
   pr: (d) => d.plants.map((p) => {
     let h = `<div class="card"><h2>🏭 ${esc(p.name)}</h2>
+      ${(p.stopped || []).map((l) => `<div class="warn">🔴 ${esc(l.name)} — стоит${l.since ? ` с ${esc(l.since.slice(8, 10) + "." + l.since.slice(5, 7) + "." + l.since.slice(0, 4))} (${l.days} дн.)` : ""}</div>`).join("")}
       <div class="row"><div><div class="muted">За сутки</div><div class="big">${n(p.day + p.night)}</div>
       <div class="muted">день ${n(p.day)} · ночь ${n(p.night)}</div></div>
       <div style="text-align:right"><div class="muted">${esc(d.month)}</div><div class="big">${n(p.month)}</div></div></div>
