@@ -63,7 +63,12 @@ const API = "https://gearrzjedqxomnxtyoqd.supabase.co/functions/v1/Bot/api";
 const tg = window.Telegram.WebApp;
 tg.ready(); tg.expand();
 
-const NAMES = { st: "📦 Остатки", pr: "🏭 Выпуск", sh: "🚚 Отгрузки", rw: "📑 Сырьё" };
+// Язык: русский или узбекский (выбирается в боте кнопкой 🌐 Til / Язык)
+let LANG = (tg.initDataUnsafe?.user?.language_code === "uz") ? "uz" : "ru";
+const L = (ru, uz) => LANG === "uz" ? uz : ru;
+const NAMES = () => ({ st: L("📦 Остатки", "📦 Qoldiqlar"), pr: L("🏭 Выпуск", "🏭 Ishlab chiqarish"), sh: L("🚚 Отгрузки", "🚚 Joʻnatish"), rw: L("📑 Сырьё", "📑 Xomashyo") });
+const UP = () => L("уп.", "up.");
+const SM = () => L("см", "sm");
 let me = null, tab = null, date = null;
 
 const $ = (id) => document.getElementById(id);
@@ -78,52 +83,52 @@ async function api(t, d) {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ initData: tg.initData, tab: t, date: d }),
   });
-  const j = await r.json().catch(() => ({ error: "Нет связи с сервером" }));
-  if (!r.ok || j.error) throw new Error(j.error || "Ошибка");
+  const j = await r.json().catch(() => ({ error: L("Нет связи с сервером", "Server bilan aloqa yoʻq") }));
+  if (!r.ok || j.error) throw new Error(j.error || L("Ошибка", "Xato"));
   return j;
 }
 
 // Таблица «толщина × бренд» с итогами
 function matrixTable(m) {
   const multi = m.brands.length > 1;
-  let h = `<div class="scroll"><table><tr><th>Толщина</th>${m.brands.map((b) => `<th>${esc(b)}</th>`).join("")}${multi ? "<th>Всего</th>" : ""}</tr>`;
+  let h = `<div class="scroll"><table><tr><th>${L("Толщина", "Qalinlik")}</th>${m.brands.map((b) => `<th>${esc(b)}</th>`).join("")}${multi ? `<th>${L("Всего", "Jami")}</th>` : ""}</tr>`;
   const colTot = m.brands.map(() => 0);
   m.sizes.forEach((s, i) => {
     const row = m.cells[i];
     const rt = row.reduce((a, v) => a + (v ?? 0), 0);
     row.forEach((v, j) => colTot[j] += v ?? 0);
-    h += `<tr><td>${s} см</td>${row.map(cell).join("")}${multi ? `<td><b>${n(rt)}</b></td>` : ""}</tr>`;
+    h += `<tr><td>${s} ${SM()}</td>${row.map(cell).join("")}${multi ? `<td><b>${n(rt)}</b></td>` : ""}</tr>`;
   });
-  h += `<tr class="tot"><td>Итого</td>${colTot.map((v) => `<td>${n(v)}</td>`).join("")}${multi ? `<td>${n(m.total)}</td>` : ""}</tr></table></div>`;
+  h += `<tr class="tot"><td>${L("Итого", "Jami")}</td>${colTot.map((v) => `<td>${n(v)}</td>`).join("")}${multi ? `<td>${n(m.total)}</td>` : ""}</tr></table></div>`;
   return h;
 }
 
 function planBar(done, plan, passed) {
-  if (!plan) return `<div class="muted">🎯 План на месяц не задан</div>`;
+  if (!plan) return `<div class="muted">🎯 ${L("План на месяц не задан", "Oylik reja kiritilmagan")}</div>`;
   const pct = Math.round(done * 100 / plan);
-  return `<div class="row"><span>🎯 План ${n(plan)} уп.</span><b class="${pct >= passed ? "ok" : "warn"}">${pct}%</b></div>
+  return `<div class="row"><span>🎯 ${L("План", "Reja")} ${n(plan)} ${UP()}</span><b class="${pct >= passed ? "ok" : "warn"}">${pct}%</b></div>
     <div class="bar"><i style="width:${Math.min(pct, 100)}%"></i><b style="left:${passed}%"></b></div>
-    <div class="muted">Прошло ${passed}% месяца · ${pct >= passed ? "идём по плану" : "отстаём от плана"}</div>`;
+    <div class="muted">${L(`Прошло ${passed}% месяца`, `Oyning ${passed}% oʻtdi`)} · ${pct >= passed ? L("идём по плану", "reja boʻyicha") : L("отстаём от плана", "rejadan orqada")}</div>`;
 }
 
 const RENDER = {
   st: (d) => d.plants.map((p) => `<div class="card"><h2>🏭 ${esc(p.name)}</h2>
-      <div class="muted">На складе сейчас</div><div class="big">${n(p.total)} уп.</div>${matrixTable(p)}</div>`).join(""),
+      <div class="muted">${L("На складе сейчас", "Hozir omborda")}</div><div class="big">${n(p.total)} ${UP()}</div>${matrixTable(p)}</div>`).join(""),
 
   pr: (d) => d.plants.map((p) => {
     let h = `<div class="card"><h2>🏭 ${esc(p.name)}</h2>
-      ${(p.stopped || []).map((l) => `<div class="warn">🔴 ${esc(l.name)} — стоит${l.since ? ` с ${esc(l.since.slice(8, 10) + "." + l.since.slice(5, 7) + "." + l.since.slice(0, 4))} (${l.days} дн.)` : ""}</div>`).join("")}
-      <div class="row"><div><div class="muted">За сутки</div><div class="big">${n(p.day + p.night)}</div>
-      <div class="muted">день ${n(p.day)} · ночь ${n(p.night)}</div></div>
+      ${(p.stopped || []).map((l) => `<div class="warn">🔴 ${esc(l.name)} — ${L("стоит", "toʻxtagan")}${l.since ? L(` с ${esc(ru(l.since))} (${l.days} дн.)`, ` ${esc(ru(l.since))} dan (${l.days} kun)`) : ""}</div>`).join("")}
+      <div class="row"><div><div class="muted">${L("За сутки", "Sutkada")}</div><div class="big">${n(p.day + p.night)}</div>
+      <div class="muted">${L("день", "kunduz")} ${n(p.day)} · ${L("ночь", "tun")} ${n(p.night)}</div></div>
       <div style="text-align:right"><div class="muted">${esc(d.month)}</div><div class="big">${n(p.month)}</div></div></div>
       ${planBar(p.month, p.plan, d.passed)}`;
     const active = p.brands.filter((b) => b.rows.some((r) => r.month));
-    if (!active.length) h += `<p class="muted">В этом месяце выпуска не было.</p>`;
+    if (!active.length) h += `<p class="muted">${L("В этом месяце выпуска не было.", "Bu oyda ishlab chiqarish boʻlmadi.")}</p>`;
     for (const b of active) {
       const t = b.rows.reduce((a, r) => ({ day: a.day + r.day, night: a.night + r.night, month: a.month + r.month }), { day: 0, night: 0, month: 0 });
-      h += `<h3>${esc(b.name)}</h3><div class="scroll"><table><tr><th>Толщина</th><th>День</th><th>Ночь</th><th>Сутки</th><th>Месяц</th></tr>
+      h += `<h3>${esc(b.name)}</h3><div class="scroll"><table><tr><th>${L("Толщина", "Qalinlik")}</th><th>${L("День", "Kun")}</th><th>${L("Ночь", "Tun")}</th><th>${L("Сутки", "Sutka")}</th><th>${L("Месяц", "Oy")}</th></tr>
         ${b.rows.map((r) => `<tr><td>${esc(r.size)}</td>${cell(r.day)}${cell(r.night)}${cell(r.day + r.night)}${cell(r.month)}</tr>`).join("")}
-        <tr class="tot"><td>Итого</td><td>${n(t.day)}</td><td>${n(t.night)}</td><td>${n(t.day + t.night)}</td><td>${n(t.month)}</td></tr></table></div>
+        <tr class="tot"><td>${L("Итого", "Jami")}</td><td>${n(t.day)}</td><td>${n(t.night)}</td><td>${n(t.day + t.night)}</td><td>${n(t.month)}</td></tr></table></div>
         ${b.plan ? planBar(t.month, b.plan, d.passed) : ""}`;
     }
     return h + "</div>";
@@ -131,49 +136,49 @@ const RENDER = {
 
   sh: (d) => d.plants.map((p) => {
     let h = `<div class="card"><h2>🏭 ${esc(p.name)}</h2>
-      <div class="row"><div><div class="muted">За сутки</div><div class="big">${n(p.day.total)}</div>
-      <div class="muted">машин: ${new Set(p.trucks.map((t) => t.truck || Math.random())).size}</div></div>
+      <div class="row"><div><div class="muted">${L("За сутки", "Sutkada")}</div><div class="big">${n(p.day.total)}</div>
+      <div class="muted">${L("машин", "mashina")}: ${new Set(p.trucks.map((t) => t.truck || Math.random())).size}</div></div>
       <div style="text-align:right"><div class="muted">${esc(d.month)}</div><div class="big">${n(p.month.total)}</div></div></div>`;
     if (p.trucks.length) {
-      h += `<h3>Машины за сутки</h3>` + p.trucks.map((t) => `<div class="item"><div class="row">
-        <b>${esc(t.transport || "")} ${esc(t.truck || "без номера")}</b><span class="muted">${t.time}</span></div>
-        <div>${esc(t.brand)} ${esc(t.size)} — <b>${n(t.packs)}</b> уп.</div></div>`).join("");
-      h += `<h3>За сутки по толщинам</h3>${matrixTable(p.day)}`;
-    } else h += `<p class="muted">За этот день отгрузок не было.</p>`;
-    if (p.month.total) h += `<h3>С начала месяца</h3>${matrixTable(p.month)}`;
+      h += `<h3>${L("Машины за сутки", "Sutkadagi mashinalar")}</h3>` + p.trucks.map((t) => `<div class="item"><div class="row">
+        <b>${esc(t.transport || "")} ${esc(t.truck || L("без номера", "raqamsiz"))}</b><span class="muted">${t.time}</span></div>
+        <div>${esc(t.brand)} ${esc(t.size)} — <b>${n(t.packs)}</b> ${UP()}</div></div>`).join("");
+      h += `<h3>${L("За сутки по толщинам", "Sutkada qalinlik boʻyicha")}</h3>${matrixTable(p.day)}`;
+    } else h += `<p class="muted">${L("За этот день отгрузок не было.", "Bu kuni joʻnatish boʻlmadi.")}</p>`;
+    if (p.month.total) h += `<h3>${L("С начала месяца", "Oy boshidan")}</h3>${matrixTable(p.month)}`;
     return h + "</div>";
   }).join(""),
 
   rw: (d) => {
-    if (!d.rows.length) return `<div class="card"><h2>📑 ${esc(d.month)}</h2><p class="muted">Поставок сырья не было.</p></div>`;
+    if (!d.rows.length) return `<div class="card"><h2>📑 ${esc(d.month)}</h2><p class="muted">${L("Поставок сырья не было.", "Xomashyo kelmadi.")}</p></div>`;
     let t = 0, usd = 0, uzs = 0;
     const items = d.rows.map((r) => {
       t += r.tons; if (r.currency === "USD") usd += r.amount || 0; uzs += r.customs || 0;
       return `<div class="item"><div class="row"><b>${ru(r.date).slice(0, 5)} · ${esc(r.material)}</b><span class="muted">${esc(r.transport || "")} → ${esc(r.plant)}</span></div>
-        <div class="row"><span>${n(r.tons)} т × ${n(r.price)} $/кг</span><b>${n(r.amount)} ${r.currency === "USD" ? "$" : esc(r.currency)}</b></div>
-        <div class="muted">Растаможка: ${r.customs == null ? "—" : n(r.customs) + " сум"}</div></div>`;
+        <div class="row"><span>${n(r.tons)} ${L("т", "t")} × ${n(r.price)} $/${L("кг", "kg")}</span><b>${n(r.amount)} ${r.currency === "USD" ? "$" : esc(r.currency)}</b></div>
+        <div class="muted">${L("Растаможка", "Bojxona")}: ${r.customs == null ? "—" : n(r.customs) + L(" сум", " soʻm")}</div></div>`;
     }).join("");
-    return `<div class="card"><h2>📑 Приход сырья — ${esc(d.month)}</h2>
-      <div class="row"><div><div class="muted">Всего</div><div class="big">${n(t)} т</div></div>
-      <div style="text-align:right"><div class="muted">Средняя цена</div><div class="big">${t && usd ? n(Math.round(usd / t / 10) / 100) : "—"} $/кг</div></div></div>
-      <div class="row"><span>Счета: <b>${n(usd)} $</b></span><span>Растаможка: <b>${n(uzs)} сум</b></span></div></div>
+    return `<div class="card"><h2>📑 ${L("Приход сырья", "Xomashyo kirimi")} — ${esc(d.month)}</h2>
+      <div class="row"><div><div class="muted">${L("Всего", "Jami")}</div><div class="big">${n(t)} ${L("т", "t")}</div></div>
+      <div style="text-align:right"><div class="muted">${L("Средняя цена", "Oʻrtacha narx")}</div><div class="big">${t && usd ? n(Math.round(usd / t / 10) / 100) : "—"} $/${L("кг", "kg")}</div></div></div>
+      <div class="row"><span>${L("Счета", "Hisoblar")}: <b>${n(usd)} $</b></span><span>${L("Растаможка", "Bojxona")}: <b>${n(uzs)} ${L("сум", "soʻm")}</b></span></div></div>
       <div class="card">${items}</div>`;
   },
 };
 
 function drawTabs() {
-  $("tabs").innerHTML = me.tabs.map((t) => `<button class="tab ${t === tab ? "on" : ""}" data-t="${t}">${NAMES[t]}</button>`).join("");
+  $("tabs").innerHTML = me.tabs.map((t) => `<button class="tab ${t === tab ? "on" : ""}" data-t="${t}">${NAMES()[t]}</button>`).join("");
   document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { tab = b.dataset.t; load(); });
 }
 function drawNav() {
   const isStock = tab === "st";
-  $("dlabel").textContent = isStock ? "Сейчас" : (date === me.today ? `Сегодня, ${ru(date).slice(0, 5)}` : ru(date));
+  $("dlabel").textContent = isStock ? L("Сейчас", "Hozir") : (date === me.today ? `${L("Сегодня", "Bugun")}, ${ru(date).slice(0, 5)}` : ru(date));
   $("prev").style.visibility = $("next").style.visibility = isStock ? "hidden" : "visible";
   $("next").disabled = date >= me.today;
 }
 async function load() {
   drawTabs(); drawNav();
-  $("main").innerHTML = `<div class="err">Загрузка…</div>`;
+  $("main").innerHTML = `<div class="err">${L("Загрузка…", "Yuklanmoqda…")}</div>`;
   try {
     const d = await api(tab, date);
     $("main").innerHTML = RENDER[tab](d);
@@ -185,7 +190,8 @@ $("next").onclick = () => { if (date < me.today) { date = shift(date, 1); load()
 (async () => {
   try {
     me = await api("me");
-    if (!me.tabs.length) throw new Error("Для вашей роли отчётов пока нет.");
+    if (me.lang === "uz" || me.lang === "ru") { LANG = me.lang; document.documentElement.lang = LANG; document.title = L("Pulse — отчёты", "Pulse — hisobotlar"); }
+    if (!me.tabs.length) throw new Error(L("Для вашей роли отчётов пока нет.", "Sizning rolingiz uchun hisobotlar hali yoʻq."));
     tab = me.tabs[0]; date = me.today;
     load();
   } catch (e) { $("main").innerHTML = `<div class="err">${esc(e.message)}</div>`; $("nav").style.display = "none"; }
