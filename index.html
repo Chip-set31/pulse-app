@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Pulse — отчёты</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f3f5);
+    --text: var(--tg-theme-text-color, #111111);
+    --hint: var(--tg-theme-hint-color, #8a8f98);
+    --accent: var(--tg-theme-button-color, #2f80ed);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --line: color-mix(in srgb, var(--hint) 25%, transparent);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; background: var(--bg2); color: var(--text); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .tabs { display: flex; gap: 6px; padding: 10px 10px 6px; overflow-x: auto; }
+  .tab { flex: 0 0 auto; border: 0; padding: 8px 12px; border-radius: 18px; background: var(--bg2); color: var(--text); font-size: 14px; }
+  .tab.on { background: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .nav { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px 10px; }
+  .nav button { border: 0; background: var(--bg2); color: var(--text); border-radius: 10px; padding: 6px 12px; font-size: 16px; }
+  .nav button:disabled { opacity: .35; }
+  .nav .d { font-weight: 600; }
+  main { padding: 10px; }
+  .card { background: var(--bg); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+  .card h2 { font-size: 16px; margin: 0 0 8px; }
+  .card h3 { font-size: 14px; margin: 12px 0 6px; color: var(--hint); font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
+  .big { font-size: 24px; font-weight: 700; }
+  .muted { color: var(--hint); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--hint); font-weight: 600; font-size: 12px; }
+  tr.tot td { font-weight: 700; border-bottom: 0; }
+  td.zero { color: var(--hint); }
+  .scroll { overflow-x: auto; }
+  .bar { height: 8px; background: var(--bg2); border-radius: 4px; overflow: hidden; margin: 6px 0 2px; position: relative; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .bar b { position: absolute; top: -2px; width: 2px; height: 12px; background: var(--text); opacity: .5; }
+  .ok { color: #27ae60; } .warn { color: #e67e22; }
+  .row { display: flex; justify-content: space-between; gap: 8px; }
+  .item { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .err { text-align: center; padding: 40px 20px; color: var(--hint); }
+</style>
+</head>
+<body>
+<header>
+  <div class="tabs" id="tabs"></div>
+  <div class="nav" id="nav">
+    <button id="prev">◀</button><span class="d" id="dlabel"></span><button id="next">▶</button>
+  </div>
+</header>
+<main id="main"><div class="err">Загрузка…</div></main>
+
+<script>
+// Адрес данных: функция бота в Supabase
+const API = "https://gearrzjedqxomnxtyoqd.supabase.co/functions/v1/Bot/api";
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+
+const NAMES = { st: "📦 Остатки", pr: "🏭 Выпуск", sh: "🚚 Отгрузки", rw: "📑 Сырьё" };
+let me = null, tab = null, date = null;
+
+const $ = (id) => document.getElementById(id);
+const n = (x) => x == null ? "—" : Number(x).toLocaleString("ru-RU");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ru = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+const shift = (iso, d) => new Date(Date.parse(iso) + d * 86400000).toISOString().slice(0, 10);
+const cell = (v) => `<td class="${!v ? "zero" : ""}">${v == null ? "–" : n(v)}</td>`;
+
+async function api(t, d) {
+  const r = await fetch(API, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ initData: tg.initData, tab: t, date: d }),
+  });
+  const j = await r.json().catch(() => ({ error: "Нет связи с сервером" }));
+  if (!r.ok || j.error) throw new Error(j.error || "Ошибка");
+  return j;
+}
+
+// Таблица «толщина × бренд» с итогами
+function matrixTable(m) {
+  const multi = m.brands.length > 1;
+  let h = `<div class="scroll"><table><tr><th>Толщина</th>${m.brands.map((b) => `<th>${esc(b)}</th>`).join("")}${multi ? "<th>Всего</th>" : ""}</tr>`;
+  const colTot = m.brands.map(() => 0);
+  m.sizes.forEach((s, i) => {
+    const row = m.cells[i];
+    const rt = row.reduce((a, v) => a + (v ?? 0), 0);
+    row.forEach((v, j) => colTot[j] += v ?? 0);
+    h += `<tr><td>${s} см</td>${row.map(cell).join("")}${multi ? `<td><b>${n(rt)}</b></td>` : ""}</tr>`;
+  });
+  h += `<tr class="tot"><td>Итого</td>${colTot.map((v) => `<td>${n(v)}</td>`).join("")}${multi ? `<td>${n(m.total)}</td>` : ""}</tr></table></div>`;
+  return h;
+}
+
+function planBar(done, plan, passed) {
+  if (!plan) return `<div class="muted">🎯 План на месяц не задан</div>`;
+  const pct = Math.round(done * 100 / plan);
+  return `<div class="row"><span>🎯 План ${n(plan)} уп.</span><b class="${pct >= passed ? "ok" : "warn"}">${pct}%</b></div>
+    <div class="bar"><i style="width:${Math.min(pct, 100)}%"></i><b style="left:${passed}%"></b></div>
+    <div class="muted">Прошло ${passed}% месяца · ${pct >= passed ? "идём по плану" : "отстаём от плана"}</div>`;
+}
+
+const RENDER = {
+  st: (d) => d.plants.map((p) => `<div class="card"><h2>🏭 ${esc(p.name)}</h2>
+      <div class="muted">На складе сейчас</div><div class="big">${n(p.total)} уп.</div>${matrixTable(p)}</div>`).join(""),
+
+  pr: (d) => d.plants.map((p) => {
+    let h = `<div class="card"><h2>🏭 ${esc(p.name)}</h2>
+      <div class="row"><div><div class="muted">За сутки</div><div class="big">${n(p.day + p.night)}</div>
+      <div class="muted">день ${n(p.day)} · ночь ${n(p.night)}</div></div>
+      <div style="text-align:right"><div class="muted">${esc(d.month)}</div><div class="big">${n(p.month)}</div></div></div>
+      ${planBar(p.month, p.plan, d.passed)}`;
+    const active = p.brands.filter((b) => b.rows.some((r) => r.month));
+    if (!active.length) h += `<p class="muted">В этом месяце выпуска не было.</p>`;
+    for (const b of active) {
+      const t = b.rows.reduce((a, r) => ({ day: a.day + r.day, night: a.night + r.night, month: a.month + r.month }), { day: 0, night: 0, month: 0 });
+      h += `<h3>${esc(b.name)}</h3><div class="scroll"><table><tr><th>Толщина</th><th>День</th><th>Ночь</th><th>Сутки</th><th>Месяц</th></tr>
+        ${b.rows.map((r) => `<tr><td>${esc(r.size)}</td>${cell(r.day)}${cell(r.night)}${cell(r.day + r.night)}${cell(r.month)}</tr>`).join("")}
+        <tr class="tot"><td>Итого</td><td>${n(t.day)}</td><td>${n(t.night)}</td><td>${n(t.day + t.night)}</td><td>${n(t.month)}</td></tr></table></div>
+        ${b.plan ? planBar(t.month, b.plan, d.passed) : ""}`;
+    }
+    return h + "</div>";
+  }).join(""),
+
+  sh: (d) => d.plants.map((p) => {
+    let h = `<div class="card"><h2>🏭 ${esc(p.name)}</h2>
+      <div class="row"><div><div class="muted">За сутки</div><div class="big">${n(p.day.total)}</div>
+      <div class="muted">машин: ${new Set(p.trucks.map((t) => t.truck || Math.random())).size}</div></div>
+      <div style="text-align:right"><div class="muted">${esc(d.month)}</div><div class="big">${n(p.month.total)}</div></div></div>`;
+    if (p.trucks.length) {
+      h += `<h3>Машины за сутки</h3>` + p.trucks.map((t) => `<div class="item"><div class="row">
+        <b>${esc(t.transport || "")} ${esc(t.truck || "без номера")}</b><span class="muted">${t.time}</span></div>
+        <div>${esc(t.brand)} ${esc(t.size)} — <b>${n(t.packs)}</b> уп.</div></div>`).join("");
+      h += `<h3>За сутки по толщинам</h3>${matrixTable(p.day)}`;
+    } else h += `<p class="muted">За этот день отгрузок не было.</p>`;
+    if (p.month.total) h += `<h3>С начала месяца</h3>${matrixTable(p.month)}`;
+    return h + "</div>";
+  }).join(""),
+
+  rw: (d) => {
+    if (!d.rows.length) return `<div class="card"><h2>📑 ${esc(d.month)}</h2><p class="muted">Поставок сырья не было.</p></div>`;
+    let t = 0, usd = 0, uzs = 0;
+    const items = d.rows.map((r) => {
+      t += r.tons; if (r.currency === "USD") usd += r.amount || 0; uzs += r.customs || 0;
+      return `<div class="item"><div class="row"><b>${ru(r.date).slice(0, 5)} · ${esc(r.material)}</b><span class="muted">${esc(r.transport || "")} → ${esc(r.plant)}</span></div>
+        <div class="row"><span>${n(r.tons)} т × ${n(r.price)} $/кг</span><b>${n(r.amount)} ${r.currency === "USD" ? "$" : esc(r.currency)}</b></div>
+        <div class="muted">Растаможка: ${r.customs == null ? "—" : n(r.customs) + " сум"}</div></div>`;
+    }).join("");
+    return `<div class="card"><h2>📑 Приход сырья — ${esc(d.month)}</h2>
+      <div class="row"><div><div class="muted">Всего</div><div class="big">${n(t)} т</div></div>
+      <div style="text-align:right"><div class="muted">Средняя цена</div><div class="big">${t && usd ? n(Math.round(usd / t / 10) / 100) : "—"} $/кг</div></div></div>
+      <div class="row"><span>Счета: <b>${n(usd)} $</b></span><span>Растаможка: <b>${n(uzs)} сум</b></span></div></div>
+      <div class="card">${items}</div>`;
+  },
+};
+
+function drawTabs() {
+  $("tabs").innerHTML = me.tabs.map((t) => `<button class="tab ${t === tab ? "on" : ""}" data-t="${t}">${NAMES[t]}</button>`).join("");
+  document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { tab = b.dataset.t; load(); });
+}
+function drawNav() {
+  const isStock = tab === "st";
+  $("dlabel").textContent = isStock ? "Сейчас" : (date === me.today ? `Сегодня, ${ru(date).slice(0, 5)}` : ru(date));
+  $("prev").style.visibility = $("next").style.visibility = isStock ? "hidden" : "visible";
+  $("next").disabled = date >= me.today;
+}
+async function load() {
+  drawTabs(); drawNav();
+  $("main").innerHTML = `<div class="err">Загрузка…</div>`;
+  try {
+    const d = await api(tab, date);
+    $("main").innerHTML = RENDER[tab](d);
+  } catch (e) { $("main").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+$("prev").onclick = () => { date = shift(date, -1); load(); };
+$("next").onclick = () => { if (date < me.today) { date = shift(date, 1); load(); } };
+
+(async () => {
+  try {
+    me = await api("me");
+    if (!me.tabs.length) throw new Error("Для вашей роли отчётов пока нет.");
+    tab = me.tabs[0]; date = me.today;
+    load();
+  } catch (e) { $("main").innerHTML = `<div class="err">${esc(e.message)}</div>`; $("nav").style.display = "none"; }
+})();
+</script>
+</body>
+</html>
