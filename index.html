@@ -65,7 +65,34 @@ tg.ready(); tg.expand();
 
 // Язык: русский или узбекский (выбирается в боте кнопкой 🌐 Til / Язык)
 let LANG = (tg.initDataUnsafe?.user?.language_code === "uz") ? "uz" : "ru";
-const L = (ru, uz) => LANG === "uz" ? uz : ru;
+// Узбекская латиница → кириллица (язык «uzc»), как в боте
+const CYR = {
+  a: "а", b: "б", c: "с", d: "д", e: "е", f: "ф", g: "г", h: "ҳ", i: "и", j: "ж", k: "к", l: "л", m: "м",
+  n: "н", o: "о", p: "п", q: "қ", r: "р", s: "с", t: "т", u: "у", v: "в", w: "в", x: "х", y: "й", z: "з",
+};
+const KEEP = new Set(["nanoplex", "terraplex", "protecto", "neo", "pulse", "telegram", "id", "usd", "uzs", "til"]);
+function cyrWord(w) {
+  if (/[0-9]/.test(w) || KEEP.has(w.toLowerCase())) return w;
+  let out = "";
+  for (let i = 0; i < w.length; i++) {
+    const c = w[i], lo = c.toLowerCase(), n = (w[i + 1] ?? "").toLowerCase(), n2 = w[i + 2] ?? "";
+    let r;
+    if ((lo === "o" || lo === "g") && n === "ʻ") { r = lo === "o" ? "ў" : "ғ"; i++; }
+    else if (lo === "s" && n === "h") { r = "ш"; i++; }
+    else if (lo === "c" && n === "h") { r = "ч"; i++; }
+    else if (lo === "y" && "oaue".includes(n) && n !== "" && n2 !== "ʻ") { r = ({ o: "ё", a: "я", u: "ю", e: "е" })[n]; i++; }
+    else if (lo === "e") r = i === 0 ? "э" : "е";
+    else if (c === "ʼ") r = "ъ";
+    else r = CYR[lo] ?? c;
+    out += c !== lo ? r.toUpperCase() : r;
+  }
+  return out;
+}
+function cyr(s) {
+  return s.split(/(<[^>]*>|&[a-z#0-9]+;)/).map((part, k) =>
+    k % 2 ? part : part.replace(/[A-Za-z0-9ʻʼ]+/g, cyrWord)).join("");
+}
+const L = (ru, uz) => LANG === "ru" ? ru : LANG === "uzc" ? cyr(uz) : uz;
 const NAMES = () => ({ st: L("📦 Остатки", "📦 Qoldiqlar"), pr: L("🏭 Выпуск", "🏭 Ishlab chiqarish"), sh: L("🚚 Отгрузки", "🚚 Joʻnatish"), rw: L("📑 Сырьё", "📑 Xomashyo") });
 const UP = () => L("уп.", "up.");
 const SM = () => L("см", "sm");
@@ -190,7 +217,7 @@ $("next").onclick = () => { if (date < me.today) { date = shift(date, 1); load()
 (async () => {
   try {
     me = await api("me");
-    if (me.lang === "uz" || me.lang === "ru") { LANG = me.lang; document.documentElement.lang = LANG; document.title = L("Pulse — отчёты", "Pulse — hisobotlar"); }
+    if (["ru", "uz", "uzc"].includes(me.lang)) { LANG = me.lang; document.documentElement.lang = LANG === "ru" ? "ru" : "uz"; document.title = L("Pulse — отчёты", "Pulse — hisobotlar"); }
     if (!me.tabs.length) throw new Error(L("Для вашей роли отчётов пока нет.", "Sizning rolingiz uchun hisobotlar hali yoʻq."));
     tab = me.tabs[0]; date = me.today;
     load();
