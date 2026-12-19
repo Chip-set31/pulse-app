@@ -178,17 +178,21 @@ const RENDER = {
 
   rw: (d) => {
     if (!d.rows.length) return `<div class="card"><h2>📑 ${esc(d.month)}</h2><p class="muted">${L("Поставок сырья не было.", "Xomashyo kelmadi.")}</p></div>`;
-    let t = 0, usd = 0, uzs = 0;
+    let t = 0, usd = 0, uzs = 0, ex = 0;
     const items = d.rows.map((r) => {
       t += r.tons; if (r.currency === "USD") usd += r.amount || 0; uzs += r.customs || 0;
+      const et = (r.exp || []).reduce((a, x) => a + x.sum, 0); ex += et;
       return `<div class="item"><div class="row"><b>${ru(r.date).slice(0, 5)} · ${esc(r.material)}</b><span class="muted">${esc(r.transport || "")} → ${esc(r.plant)}</span></div>
         <div class="row"><span>${n(r.tons)} ${L("т", "t")} × ${n(r.price)} $/${L("кг", "kg")}</span><b>${n(r.amount)} ${r.currency === "USD" ? "$" : esc(r.currency)}</b></div>
-        <div class="muted">${L("Растаможка", "Bojxona")}: ${r.customs == null ? "—" : n(r.customs) + L(" сум", " soʻm")}</div></div>`;
+        <div class="muted">${L("Растаможка", "Bojxona")}: ${r.customs == null ? "—" : n(r.customs) + L(" сум", " soʻm")}</div>
+        <div class="row"><span>💸 ${L("Расход", "Xarajat")}</span><b>${et ? n(et) + L(" сум", " soʻm") : "—"}</b></div>
+        ${et ? `<div class="muted">${r.exp.map((x) => `${esc(x.name)} ${n(x.sum)}`).join(" · ")}</div>` : ""}</div>`;
     }).join("");
     return `<div class="card"><h2>📑 ${L("Приход сырья", "Xomashyo kirimi")} — ${esc(d.month)}</h2>
       <div class="row"><div><div class="muted">${L("Всего", "Jami")}</div><div class="big">${n(t)} ${L("т", "t")}</div></div>
       <div style="text-align:right"><div class="muted">${L("Средняя цена", "Oʻrtacha narx")}</div><div class="big">${t && usd ? n(Math.round(usd / t / 10) / 100) : "—"} $/${L("кг", "kg")}</div></div></div>
-      <div class="row"><span>${L("Счета", "Hisoblar")}: <b>${n(usd)} $</b></span><span>${L("Растаможка", "Bojxona")}: <b>${n(uzs)} ${L("сум", "soʻm")}</b></span></div></div>
+      <div class="row"><span>${L("Счета", "Hisoblar")}: <b>${n(usd)} $</b></span><span>${L("Растаможка", "Bojxona")}: <b>${n(uzs)} ${L("сум", "soʻm")}</b></span></div>
+      <div class="row"><span>💸 ${L("Расход", "Xarajat")}: <b>${n(ex)} ${L("сум", "soʻm")}</b></span></div></div>
       <div class="card">${items}</div>`;
   },
 };
