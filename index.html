@@ -167,9 +167,16 @@ const RENDER = {
       <div class="muted">${L("машин", "mashina")}: ${new Set(p.trucks.map((t) => t.truck || Math.random())).size}</div></div>
       <div style="text-align:right"><div class="muted">${esc(d.month)}</div><div class="big">${n(p.month.total)}</div></div></div>`;
     if (p.trucks.length) {
-      h += `<h3>${L("Машины за сутки", "Sutkadagi mashinalar")}</h3>` + p.trucks.map((t) => `<div class="item"><div class="row">
-        <b>${esc(t.transport || "")} ${esc(t.truck || L("без номера", "raqamsiz"))}</b><span class="muted">${t.time}</span></div>
-        <div>${esc(t.brand)} ${esc(t.size)} — <b>${n(t.packs)}</b> ${UP()}</div></div>`).join("");
+      // одна машина может везти несколько размеров и брендов — группируем по номеру
+      const groups = [];
+      for (const t of p.trucks) {
+        const g = t.truck ? groups.find((x) => x.truck === t.truck && x.transport === t.transport) : null;
+        if (g) g.items.push(t); else groups.push({ truck: t.truck, transport: t.transport, time: t.time, items: [t] });
+      }
+      h += `<h3>${L("Машины за сутки", "Sutkadagi mashinalar")}</h3>` + groups.map((g) => `<div class="item"><div class="row">
+        <b>${esc(g.transport || "")} ${esc(g.truck || L("без номера", "raqamsiz"))}</b><span class="muted">${g.time}</span></div>
+        ${g.items.map((t) => `<div>${esc(t.brand)} ${esc(t.size)} — <b>${n(t.packs)}</b> ${UP()}</div>`).join("")}
+        ${g.items.length > 1 ? `<div class="muted">${L("Всего", "Jami")}: ${n(g.items.reduce((a, t) => a + t.packs, 0))} ${UP()}</div>` : ""}</div>`).join("");
       h += `<h3>${L("За сутки по толщинам", "Sutkada qalinlik boʻyicha")}</h3>${matrixTable(p.day)}`;
     } else h += `<p class="muted">${L("За этот день отгрузок не было.", "Bu kuni joʻnatish boʻlmadi.")}</p>`;
     if (p.month.total) h += `<h3>${L("С начала месяца", "Oy boshidan")}</h3>${matrixTable(p.month)}`;
