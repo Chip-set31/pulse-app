@@ -70,7 +70,7 @@ const CYR = {
   a: "а", b: "б", c: "с", d: "д", e: "е", f: "ф", g: "г", h: "ҳ", i: "и", j: "ж", k: "к", l: "л", m: "м",
   n: "н", o: "о", p: "п", q: "қ", r: "р", s: "с", t: "т", u: "у", v: "в", w: "в", x: "х", y: "й", z: "з",
 };
-const KEEP = new Set(["nanoplex", "terraplex", "protecto", "neo", "pulse", "telegram", "id", "usd", "uzs", "til"]);
+const KEEP = new Set(["nanoplex", "terraplex", "protecto", "neo", "pulse", "inpulse", "telegram", "id", "usd", "uzs", "til"]);
 function cyrWord(w) {
   if (/[0-9]/.test(w) || KEEP.has(w.toLowerCase())) return w;
   let out = "";
