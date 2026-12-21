@@ -36,7 +36,7 @@
   th:first-child, td:first-child { text-align: left; }
   th { color: var(--hint); font-weight: 600; font-size: 12px; }
   tr.tot td { font-weight: 700; border-bottom: 0; }
-  td.zero { color: var(--hint); }
+  td.zero, .zero { color: var(--hint); }
   .scroll { overflow-x: auto; }
   .bar { height: 8px; background: var(--bg2); border-radius: 4px; overflow: hidden; margin: 6px 0 2px; position: relative; }
   .bar i { display: block; height: 100%; background: var(--accent); }
@@ -70,7 +70,7 @@ const CYR = {
   a: "а", b: "б", c: "с", d: "д", e: "е", f: "ф", g: "г", h: "ҳ", i: "и", j: "ж", k: "к", l: "л", m: "м",
   n: "н", o: "о", p: "п", q: "қ", r: "р", s: "с", t: "т", u: "у", v: "в", w: "в", x: "х", y: "й", z: "з",
 };
-const KEEP = new Set(["nanoplex", "terraplex", "protecto", "neo", "pulse", "telegram", "id", "usd", "uzs", "til"]);
+const KEEP = new Set(["nanoplex", "terraplex", "protecto", "neo", "pulse", "inpulse", "telegram", "id", "usd", "uzs", "til"]);
 function cyrWord(w) {
   if (/[0-9]/.test(w) || KEEP.has(w.toLowerCase())) return w;
   let out = "";
@@ -93,7 +93,8 @@ function cyr(s) {
     k % 2 ? part : part.replace(/[A-Za-z0-9ʻʼ]+/g, cyrWord)).join("");
 }
 const L = (ru, uz) => LANG === "ru" ? ru : LANG === "uzc" ? cyr(uz) : uz;
-const NAMES = () => ({ st: L("📦 Остатки", "📦 Qoldiqlar"), pr: L("🏭 Выпуск", "🏭 Ishlab chiqarish"), sh: L("🚚 Отгрузки", "🚚 Joʻnatish"), rw: L("📑 Сырьё", "📑 Xomashyo"), fn: L("💰 Финансы", "💰 Moliya") });
+const NAMES = () => ({ rw: L("📑 Сырьё", "📑 Xomashyo"), pr: L("🏭 Выпуск", "🏭 Ishlab chiqarish"), st: L("📦 Остатки", "📦 Qoldiqlar"),
+  sh: L("🚚 Отгрузки", "🚚 Joʻnatish"), dl: L("🤝 Дилер", "🤝 Diler"), bk: L("🧾 Бухгалтерия", "🧾 Buxgalteriya"), fn: L("💰 Финансовые итоги", "💰 Moliyaviy natijalar") });
 const UP = () => L("уп.", "up.");
 const SM = () => L("см", "sm");
 let me = null, tab = null, date = null;
@@ -141,38 +142,77 @@ function planBar(done, plan, passed) {
 const usd = (x) => x == null ? "—" : Number(x).toLocaleString("ru-RU", { maximumFractionDigits: x < 100 ? 2 : 0 }) + " $";
 const SUM = () => L("сум", "soʻm");
 const RENDER = {
-  fn: (d) => {
-    const s = d.sales, dl = d.dealer, c = d.costs;
+  dl: (d) => {
+    const s = d.sales, dl = d.dealer;
     const debt = dl.debt >= 0
       ? `<div class="row"><b>${L("Долг дилера", "Diler qarzi")}</b><b class="${dl.debt > 0 ? "warn" : "ok"}">${usd(dl.debt)}</b></div>`
       : `<div class="row"><b>${L("Аванс дилера (переплата)", "Diler avansi (ortiqcha toʻlov)")}</b><b class="ok">${usd(-dl.debt)}</b></div>`;
-    return `<div class="card"><h2>💰 ${L("Продажи дилеру", "Dilerga sotuv")} — ${esc(d.month)}</h2>
+    return `<div class="card"><h2>📤 ${L("Реализация", "Sotuv")} — ${esc(d.month)}</h2>
       <div class="row"><div><div class="muted">${L("За день", "Kunlik")}</div><div class="big">${usd(s.day)}</div><div class="muted">${n(s.dayPacks)} ${UP()}</div></div>
       <div style="text-align:right"><div class="muted">${L("За месяц", "Oylik")}</div><div class="big">${usd(s.month)}</div><div class="muted">${n(s.monthPacks)} ${UP()}</div></div></div>
       <div class="muted">${L("Цена дилеру", "Diler narxi")}: ${usd(d.price)} ${L("за упаковку", "upakovkasi")}</div>
       ${s.brands.length ? `<h3>${L("По брендам за месяц", "Oy boʻyicha brendlar")}</h3>` + s.brands.map((b) => `<div class="row"><span>${esc(b.name)} · ${n(b.packs)} ${UP()}</span><b>${usd(b.sum)}</b></div>`).join("") : ""}
       ${s.unpriced ? `<div class="warn">⚠️ ${n(s.unpriced)} ${UP()} ${L("отгружено до того, как задали цену, — не посчитаны", "narx kiritilishidan oldin joʻnatilgan — hisoblanmadi")}</div>` : ""}</div>
+    <div class="card"><h2>📥 ${L("Поступления", "Tushumlar")} — ${esc(d.month)}</h2>
+      ${dl.payments.length ? dl.payments.map((p) => `<div class="item"><div class="row"><b>${ru(p.date).slice(0, 5)}</b>
+        <b>${p.currency === "USD" ? usd(p.amount) : n(p.amount) + " " + SUM()}</b></div>
+        ${p.currency !== "USD" ? `<div class="muted">≈ ${usd(p.usd)}</div>` : ""}${p.note ? `<div class="muted">${esc(p.note)}</div>` : ""}</div>`).join("")
+        : `<p class="muted">${L("В этом месяце оплат не было.", "Bu oyda toʻlovlar boʻlmadi.")}</p>`}
+      <div class="row"><b>${L("Оплачено за месяц", "Oy davomida toʻlangan")}</b><b>${usd(dl.monthPaid)}</b></div></div>
     <div class="card"><h2>🤝 ${L("Расчёты с дилером", "Diler bilan hisob-kitob")}</h2>
-      <div class="row"><span>${L("Начислено всего", "Jami hisoblangan")}</span><span>${usd(dl.accrued)}</span></div>
+      <div class="row"><span>${L("Отгружено на сумму (всего)", "Jami joʻnatilgan summa")}</span><span>${usd(dl.accrued)}</span></div>
       <div class="row"><span>${L("Оплачено всего", "Jami toʻlangan")}</span><span>${usd(dl.paid)}</span></div>
-      <div class="row"><span class="muted">${L("Оплачено в этом месяце", "Shu oyda toʻlangan")}</span><span class="muted">${usd(dl.monthPaid)}</span></div>
       ${debt}
-      ${dl.noRate ? `<div class="warn">⚠️ ${L("Не для всех оплат в сумах есть курс", "Soʻmdagi barcha toʻlovlar uchun kurs yoʻq")}</div>` : ""}</div>
+      ${dl.noRate ? `<div class="warn">⚠️ ${L("Не для всех оплат в сумах есть курс", "Soʻmdagi barcha toʻlovlar uchun kurs yoʻq")}</div>` : ""}
+      <div class="muted">${L("Оплаты в сумах переводятся в $ по курсу ЦБ на день оплаты.", "Soʻmdagi toʻlovlar toʻlov kunidagi MB kursida $ ga oʻtkaziladi.")}</div></div>`;
+  },
+  bk: (d) => {
+    const money = (x) => [x.uzs ? `${n(Math.round(x.uzs))} ${SUM()}` : "", x.usd ? usd(x.usd) : ""].filter(Boolean).join(" + ") || "—";
+    const icon = { "приход": "💵", "расход": "💸", "свет": "💡", "газ": "🔥", "вода": "💧", "связь": "📞", "охрана": "💂", "вывоз мусора": "🗑️", "ассенизатор": "🚛", "непредвиденные": "⚠️" };
+    return `<div class="card"><h2>🧾 ${L("Бухгалтерия", "Buxgalteriya")} — ${esc(d.month)}</h2>
+      ${d.totals.map((t) => `<div class="row"><span>${icon[t.kind] || ""} ${esc(t.name)}</span><b class="${!t.uzs && !t.usd ? "zero" : ""}">${money(t)}</b></div>`).join("")}
+      ${d.rate ? `<div class="muted">1 $ = ${n(d.rate)} ${SUM()} (${L("курс ЦБ", "MB kursi")})</div>` : ""}</div>
+    <div class="card"><h2>📋 ${L("Записи за месяц", "Oy yozuvlari")}</h2>
+      ${d.rows.length ? d.rows.slice().reverse().map((r) => `<div class="item"><div class="row"><b>${ru(r.date).slice(0, 5)} · ${icon[r.kind] || ""} ${esc(r.kindName)}${r.category ? " · " + esc(r.category) : ""}</b>
+        <b>${r.currency === "USD" ? usd(r.amount) : n(r.amount) + " " + SUM()}</b></div>
+        ${r.who ? `<div>${esc(r.who)}</div>` : ""}${r.note ? `<div class="muted">${esc(r.note)}</div>` : ""}</div>`).join("")
+        : `<p class="muted">${L("Записей пока нет.", "Hali yozuvlar yoʻq.")}</p>`}</div>`;
+  },
+  fn: (d) => {
+    const s = d.sales, dl = d.dealer, c = d.costs;
+    if (!d.rate) return `<div class="card"><div class="warn">⚠️ ${L("Нет курса ЦБ — итоги в $ посчитать нельзя. Попробуйте позже.", "MB kursi yoʻq — $ dagi natijani hisoblab boʻlmaydi. Keyinroq urinib koʻring.")}</div></div>`;
+    const line = (name, v, cls = "") => `<div class="row"><span>${name}</span><span class="${cls}">${v == null ? "—" : usd(v)}</span></div>`;
+    return `<div class="card"><h2>📊 ${L("Общая сводка", "Umumiy xulosa")} — ${esc(d.month)}</h2>
+      <div class="row"><div><div class="muted">${L("Продажи", "Sotuv")}</div><div class="big">${usd(s.month)}</div></div>
+      <div style="text-align:right"><div class="muted">${L("Затраты", "Xarajatlar")}</div><div class="big">${usd(d.costTotal)}</div></div></div>
+      <div class="row"><b>${L("Результат месяца", "Oy natijasi")}</b><b class="${d.result >= 0 ? "ok" : "warn"}">${d.result >= 0 ? "+" : "−"}${usd(Math.abs(d.result))}</b></div>
+      <div class="row"><span>${L("Поступило от дилера", "Dilerdan tushdi")}</span><span>${usd(dl.monthPaid)}</span></div>
+      ${d.otherIncome ? line(L("Другие поступления", "Boshqa tushumlar"), d.otherIncome) : ""}
+      <div class="muted">${L("Без зарплат — их добавим из Face ID.", "Ish haqisiz — Face ID dan qoʻshamiz.")} 1 $ = ${n(d.rate)} ${SUM()}</div></div>
+    <div class="card"><h2>📦 ${L("Остатки на складах в деньгах", "Ombordagi qoldiqlar pulda")}</h2>
+      ${d.stock.map((p) => `<div class="row"><span>${esc(p.plant)} · ${n(p.packs)} ${UP()}</span><b>${usd(p.usd)}</b></div>`).join("")}
+      <div class="row"><b>${L("Всего", "Jami")}</b><b>${usd(d.stockUsd)}</b></div>
+      <div class="muted">${L("По цене дилеру", "Diler narxida")}: ${usd(d.price)} ${L("за упаковку", "upakovkasi")}</div></div>
+    <div class="card"><h2>🤝 ${L("Дилер", "Diler")}</h2>
+      ${line(L("Реализация за месяц", "Oylik sotuv"), s.month)}
+      ${line(L("Поступления за месяц", "Oylik tushumlar"), dl.monthPaid)}
+      ${dl.debt >= 0 ? line(`<b>${L("Долг дилера", "Diler qarzi")}</b>`, dl.debt, dl.debt > 0 ? "warn" : "ok") : line(`<b>${L("Аванс дилера", "Diler avansi")}</b>`, -dl.debt, "ok")}</div>
     <div class="card"><h2>🧾 ${L("Затраты за месяц", "Oylik xarajatlar")}</h2>
-      <div class="row"><span>${L("Сырьё (счета)", "Xomashyo (hisoblar)")}</span><b>${usd(c.rawUsd)}</b></div>
-      <div class="row"><span>${L("Растаможка", "Bojxona")}</span><span>${n(c.customs)} ${SUM()}</span></div>
-      <div class="row"><span>${L("Расходы по сырью", "Xomashyo xarajatlari")}</span><span>${n(c.rawExp)} ${SUM()}</span></div>
-      <div class="row"><span>${L("Газ", "Gaz")} · ${n(c.gasTons)} ${L("т", "t")}</span><span>${n(c.gas)} ${SUM()}</span></div>
-      <div class="row"><span>${L("Свет", "Elektr")} · ${n(c.kwh)} ${L("кВт·ч", "kVt·soat")}</span><span>${c.power == null ? L("нет тарифа", "tarif yoʻq") : n(c.power) + " " + SUM()}</span></div>
-      <div class="row"><span>${L("Ремонты", "Taʼmirlar")}</span><span>${n(c.repairs)} ${SUM()}</span></div>
-      <div class="row"><span>${L("Зарплаты", "Ish haqi")}</span><span class="muted">${L("скоро (табель Face ID)", "tez orada (Face ID tabel)")}</span></div>
-      <div class="row"><b>${L("Итого", "Jami")}</b><b>${usd(c.totalUsd)}</b></div>
-      <div class="muted">${L("Сумы переведены в $ по курсу ЦБ", "Soʻmlar MB kursida $ ga oʻtkazildi")}: 1 $ = ${n(d.rate)} ${SUM()}</div></div>
+      ${line(L("Сырьё (счета)", "Xomashyo (hisoblar)"), c.raw)}
+      ${line(L("Растаможка", "Bojxona"), c.customs)}
+      ${line(L("Расходы по сырью", "Xomashyo xarajatlari"), c.rawExp)}
+      ${line(L("Ремонты", "Taʼmirlar"), c.repairs)}
+      ${line(L("Бухгалтерия: расходы", "Buxgalteriya: xarajatlar"), c.expense)}
+      ${line(L("Коммунальные, охрана, мусор, ассенизатор", "Kommunal, qoʻriqlash, chiqindi, assenizator"), c.utilities)}
+      ${line(L("Непредвиденные", "Kutilmagan"), c.unexpected)}
+      <div class="row"><span>${L("ФОТ (зарплаты)", "Ish haqi fondi")}</span><span class="muted">${L("скоро (Face ID)", "tez orada (Face ID)")}</span></div>
+      <div class="row"><b>${L("Итого", "Jami")}</b><b>${usd(d.costTotal)}</b></div>
+      <div class="muted">${L("Суммы в сумах переведены в $ по курсу ЦБ.", "Soʻmdagi summalar MB kursida $ ga oʻtkazildi.")}</div></div>
     <div class="card"><h2>📦 ${L("На одну упаковку", "Bitta upakovkaga")}</h2>
       <div class="row"><span>${L("Выпущено за месяц", "Oy davomida chiqarildi")}</span><span>${n(d.produced)} ${UP()}</span></div>
-      <div class="row"><span>${L("Затраты месяца на 1 уп.", "1 up. ga oylik xarajat")}</span><b>${usd(d.perPack)}</b></div>
-      <div class="row"><span>${L("Цена дилеру", "Diler narxi")}</span><b>${usd(d.price)}</b></div>
-      <div class="muted">${L("Грубая оценка: закупки сырья за месяц делятся на выпуск месяца. Точнее станет, когда добавим зарплаты и расход сырья в цех.", "Taxminiy: oylik xomashyo xaridi oylik ishlab chiqarishga boʻlinadi. Ish haqi va sexga xomashyo sarfi qoʻshilgach aniqroq boʻladi.")}</div></div>`;
+      ${line(L("Затраты месяца на 1 уп.", "1 up. ga oylik xarajat"), d.perPack)}
+      ${line(L("Цена дилеру", "Diler narxi"), d.price)}
+      <div class="muted">${L("Грубая оценка: все затраты месяца делятся на выпуск месяца.", "Taxminiy: oyning barcha xarajatlari oylik ishlab chiqarishga boʻlinadi.")}</div></div>`;
   },
   st: (d) => d.plants.map((p) => `<div class="card"><h2>🏭 ${esc(p.name)}</h2>
       <div class="muted">${L("На складе сейчас", "Hozir omborda")}</div><div class="big">${n(p.total)} ${UP()}</div>${matrixTable(p)}</div>`).join(""),
