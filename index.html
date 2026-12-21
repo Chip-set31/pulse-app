@@ -264,7 +264,7 @@ $("next").onclick = () => { if (date < me.today) { date = shift(date, 1); load()
 (async () => {
   try {
     me = await api("me");
-    if (["ru", "uz", "uzc"].includes(me.lang)) { LANG = me.lang; document.documentElement.lang = LANG === "ru" ? "ru" : "uz"; document.title = L("Pulse — отчёты", "Pulse — hisobotlar"); }
+    if (["ru", "uz", "uzc"].includes(me.lang)) { LANG = me.lang; document.documentElement.lang = LANG === "ru" ? "ru" : "uz"; document.title = L("InPulse — отчёты", "InPulse — hisobotlar"); }
     if (!me.tabs.length) throw new Error(L("Для вашей роли отчётов пока нет.", "Sizning rolingiz uchun hisobotlar hali yoʻq."));
     tab = me.tabs[0]; date = me.today;
     load();
