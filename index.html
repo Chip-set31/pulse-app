@@ -168,7 +168,7 @@ const RENDER = {
   },
   bk: (d) => {
     const money = (x) => [x.uzs ? `${n(Math.round(x.uzs))} ${SUM()}` : "", x.usd ? usd(x.usd) : ""].filter(Boolean).join(" + ") || "—";
-    const icon = { "приход": "💵", "расход": "💸", "свет": "💡", "газ": "🔥", "вода": "💧", "связь": "📞", "непредвиденные": "⚠️" };
+    const icon = { "приход": "💵", "расход": "💸", "свет": "💡", "газ": "🔥", "вода": "💧", "связь": "📞", "охрана": "💂", "вывоз мусора": "🗑️", "ассенизатор": "🚛", "непредвиденные": "⚠️" };
     return `<div class="card"><h2>🧾 ${L("Бухгалтерия", "Buxgalteriya")} — ${esc(d.month)}</h2>
       ${d.totals.map((t) => `<div class="row"><span>${icon[t.kind] || ""} ${esc(t.name)}</span><b class="${!t.uzs && !t.usd ? "zero" : ""}">${money(t)}</b></div>`).join("")}
       ${d.rate ? `<div class="muted">1 $ = ${n(d.rate)} ${SUM()} (${L("курс ЦБ", "MB kursi")})</div>` : ""}</div>
@@ -203,7 +203,7 @@ const RENDER = {
       ${line(L("Расходы по сырью", "Xomashyo xarajatlari"), c.rawExp)}
       ${line(L("Ремонты", "Taʼmirlar"), c.repairs)}
       ${line(L("Бухгалтерия: расходы", "Buxgalteriya: xarajatlar"), c.expense)}
-      ${line(L("Свет, газ, вода, связь", "Elektr, gaz, suv, aloqa"), c.utilities)}
+      ${line(L("Коммунальные, охрана, мусор, ассенизатор", "Kommunal, qoʻriqlash, chiqindi, assenizator"), c.utilities)}
       ${line(L("Непредвиденные", "Kutilmagan"), c.unexpected)}
       <div class="row"><span>${L("ФОТ (зарплаты)", "Ish haqi fondi")}</span><span class="muted">${L("скоро (Face ID)", "tez orada (Face ID)")}</span></div>
       <div class="row"><b>${L("Итого", "Jami")}</b><b>${usd(d.costTotal)}</b></div>
