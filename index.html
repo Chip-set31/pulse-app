@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Pulse — отчёты</title>
+<title>InPulse — отчёты</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
@@ -303,7 +304,7 @@ $("next").onclick = () => { if (date < me.today) { date = shift(date, 1); load()
 (async () => {
   try {
     me = await api("me");
-    if (["ru", "uz", "uzc"].includes(me.lang)) { LANG = me.lang; document.documentElement.lang = LANG === "ru" ? "ru" : "uz"; document.title = L("Pulse — отчёты", "Pulse — hisobotlar"); }
+    if (["ru", "uz", "uzc"].includes(me.lang)) { LANG = me.lang; document.documentElement.lang = LANG === "ru" ? "ru" : "uz"; document.title = L("InPulse — отчёты", "InPulse — hisobotlar"); }
     if (!me.tabs.length) throw new Error(L("Для вашей роли отчётов пока нет.", "Sizning rolingiz uchun hisobotlar hali yoʻq."));
     tab = me.tabs[0]; date = me.today;
     load();
