@@ -16,7 +16,7 @@ const ic = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d
 const LOGO = `<svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><path d="M415.500 191.600A172 172 0 1 1 244 84.400" stroke="#fff" stroke-width="36" fill="none"/><path d="M274 84.900A172 172 0 0 1 314.800 94.400M331.400 101.400A172 172 0 0 1 366.600 124.200M379.700 136.500A172 172 0 0 1 405 170" stroke="#1FE0A8" stroke-width="36" fill="none"/><path d="M122 292H196L228 176 268 350 292 292H392" stroke="#1FE0A8" stroke-width="28" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const R = () => ROLES[S.role];
 const roleName = (k) => L(ROLES[k].ru, ROLES[k].uz);
-const TAB = { rw: ["Сырьё", "Xomashyo"], pr: ["Выпуск", "Ishlab chiqarish"], st: ["Остатки", "Qoldiqlar"], sh: ["Отгрузки", "Joʻnatish"], dn: ["Простои", "Toʻxtashlar"], dl: ["Дилер", "Diler"], bk: ["Бухгалтерия", "Buxgalteriya"], fn: ["Итоги", "Natijalar"] };
+const TAB = { rw: ["Сырьё", "Xomashyo"], pr: ["Выпуск", "Ishlab chiqarish"], st: ["Остатки", "Qoldiqlar"], sh: ["Отгрузки", "Joʻnatish"], dn: ["Простои", "Toʻxtashlar"], dl: ["Дилер", "Diler"], bk: ["Бухгалтерия", "Buxgalteriya"], tm: ["Табель и ФОТ", "Tabel va ish haqi"], fn: ["Итоги", "Natijalar"] };
 const go = (h) => { if (location.hash === "#" + h) render(); else location.hash = h; };
 
 // ---------- Формы ввода ----------
@@ -47,6 +47,9 @@ const FLOWS = {
   cout: { t: ["Расход денег", "Pul chiqimi"], i: "hand", f: [F_DATE, { k: "category", type: "choice", l: ["За что", "Nima uchun"], opts: fix(["Аренда", "Налоги", "Банк", "Транспорт", "Канцтовары", "Хозтовары", "Прочее"]) }, { k: "who", type: "text", l: ["Кому", "Kimga"], req: 1 }, F_SUM, F_NOTE] },
   util: { t: ["Коммунальные и охрана", "Kommunal va qoʻriqlash"], i: "bolt", f: [F_DATE, { k: "kind", type: "choice", l: ["Что оплатили", "Nima toʻlandi"], opts: fix(UTIL) }, { k: "place", type: "choice", l: ["Завод", "Zavod"], opts: fix(["Наноплекс", "Терраплекс", "Общее"]) }, F_SUM, F_NOTE] },
   unexp: { t: ["Непредвиденные", "Kutilmagan xarajatlar"], i: "warn", f: [F_DATE, F_SUM, { ...F_NOTE, l: ["За что", "Nima uchun"], req: 1 }] },
+  issue: { t: ["Сообщить о неполадке", "Nosozlik haqida xabar"], i: "wrench", f: [{ ...F_DATE, when: () => false }, F_PLANT, { ...F_LINE, l: ["Где", "Qayerda"] }, { k: "kind", type: "choice", l: ["Что не так", "Nima boʻldi"], opts: fix(["Поломка", "Качество", "Безопасность", "Другое"]) }, { k: "stop", type: "choice", l: ["Линия стоит?", "Liniya toʻxtadimi?"], opts: fix(["да", "нет"]) }, { k: "descr", type: "text", l: ["Коротко, что случилось", "Qisqacha, nima boʻldi"], req: 1 }, { k: "photo", type: "photo", l: ["Фото, если есть", "Surat, boʻlsa"] }] },
+  req: { t: ["Моя заявка", "Mening arizam"], i: "hand", f: [{ k: "kind", type: "choice", l: ["Что нужно", "Nima kerak"], opts: fix(["Отгул", "Отпуск", "Аванс", "Не отметился"]) }, { k: "date", type: "day", l: ["На какой день", "Qaysi kunga"] }, { ...F_SUM, when: (v) => v.kind === "Аванс" }, F_NOTE] },
+  news: { t: ["Объявление", "Eʼlon"], i: "book", f: [{ ...F_DATE, when: () => false }, { k: "place", type: "choice", l: ["Кому", "Kimga"], opts: fix(["Все", "Наноплекс", "Терраплекс"]) }, { k: "text", type: "text", l: ["Текст объявления", "Eʼlon matni"], req: 1 }] },
   price: { t: ["Цена дилеру", "Diler narxi"], i: "tag", f: [{ k: "price", type: "num", l: ["Цена за упаковку, с сегодняшнего дня", "Bugundan upakovka narxi"], unit: ["$", "$"], req: 1 }] },
   pay: { t: ["Оплата от дилера", "Dilerdan toʻlov"], i: "money", f: [F_DATE, { k: "currency", type: "choice", l: ["Валюта", "Valyuta"], opts: () => [["USD", "$"], ["UZS", L("сум", "soʻm")]] }, { ...F_SUM, unit: null }, F_NOTE] },
   plan: { t: ["План на месяц", "Oylik reja"], i: "target", f: [F_PLANT, { k: "packs", type: "num", l: ["Сколько упаковок за этот месяц", "Bu oyga necha upakovka"], unit: ["уп.", "up."], req: 1 }] },
@@ -68,6 +71,9 @@ function describe(e) {
     case "price": return [`${usd(+v.price)} ${L("за упаковку", "upakovkasi")}`, ""];
     case "plan": return [`${num(v.packs)} ${up()}`, `${pl}, ${monthName(v.month)}`];
     case "noship": return [pl, ""];
+    case "issue": return [v.descr, `${pl}, ${ln}, ${V(v.kind)}${v.stop === "да" ? ", " + L("линия стоит", "liniya toʻxtagan") : ""}. ${Cap(V(v.state))}`];
+    case "req": return [`${V(v.kind)}${v.amount ? " " + uzs(v.amount) : ""}`, `${Backend.worker(v.who)?.name ?? ""}, ${dm(v.date)}${v.note ? ". " + v.note : ""}`];
+    case "news": return [v.text, V(v.place)];
     case "pay": return [v.currency === "USD" ? usd(+v.amount) : uzs(v.amount), v.note ?? ""];
     default: return [uzs(v.amount), [v.kind && Cap(V(v.kind)), V(v.category), V(v.place), v.who, pl, v.note].filter(Boolean).join(", ")];
   }
@@ -95,7 +101,34 @@ const tile = (l, b, s, h) => `<a class="tile" href="#${h}"><span>${l}</span><b>$
 const flowBtns = () => `<div class="grid">${R().flows.map((f, i) => `<a class="big ${i ? "" : "hot"}" href="#new-${f}">${ic(FLOWS[f].i)}${L(...FLOWS[f].t)}</a>`).join("")}</div>`;
 
 // ---------- Главная ----------
+const DAY = { full: ["смена", "smena"], half: ["полсмены", "yarim smena"], miss: ["не был", "kelmagan"], in: ["на смене", "smenada"], plan: ["по графику", "reja boʻyicha"], free: ["отгул", "javob"], off: ["выходной", "dam"] };
+function calendar(p, planned) { // месяц целиком: прошедшие дни из табеля, будущие по графику
+  const first = p.days[0].d, n = dim(first), pad = (new Date(first + "T00:00Z").getUTCDay() + 6) % 7;
+  const week = LANG === "ru" ? ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"] : ["Du", "Se", "Cho", "Pa", "Ju", "Sha", "Ya"].map((x) => L("", x));
+  return `<div class="cal">${week.map((x) => `<em>${x}</em>`).join("")}${"<i></i>".repeat(pad)}${Array.from({ length: n }, (_, i) => { const d = addDays(first, i), a = p.days[i] ?? { s: planned?.(d) ? "plan" : "off" }; return `<span class="${a.s}" title="${dm(d)}: ${L(...DAY[a.s])}${a.tin ? `, ${a.tin}${a.tout ? "–" + a.tout : ""}` : ""}">${i + 1}</span>`; }).join("")}</div>
+  <div class="key">${["full", "half", "miss", ...(planned ? ["plan"] : [])].map((k) => `<span><i class="${k}"></i>${L(...DAY[k])}</span>`).join("")}</div>`;
+}
+const slip = (p) => kv(L("Полных смен", "Toʻliq smena"), `${p.full} × ${num(p.rate)}`) + (p.half ? kv(L("Полсмены", "Yarim smena"), `${p.half} × ${num(p.rate / 2)}`) : "") + kv(L("Часов", "Soat"), num(p.hours)) + (p.late ? kv(L("Опозданий", "Kechikish"), p.late, "warnt") : "") + (p.miss ? kv(L("Не был на смене", "Smenaga kelmagan"), p.miss, "badt") : "") + kv(L("Начислено", "Hisoblandi"), uzs(p.sum)) + (p.advance ? kv(L("Аванс", "Avans"), "−" + uzs(p.advance)) : "") + kv(L("К выплате", "Toʻlanadi"), uzs(p.sum - p.advance), "good");
+const reqState = (e) => e.status === "ok" ? L("одобрено", "tasdiqlandi") : e.status === "wait" ? L("ждёт", "kutmoqda") : L("не принято", "qabul qilinmadi");
+function viewCabinet() {
+  const c = Backend.cabinet(), t = c.today, last = c.team.at(-1), mx = Math.max(c.norm * 1.15, ...c.team.map((x) => x.n));
+  const state = t.s === "in" ? L(`На смене с ${t.tin}`, `Smenada, ${t.tin} dan`) : t.unit ? L(`Сегодня отработано: ${t.tin}–${t.tout}`, `Bugun ishlandi: ${t.tin}–${t.tout}`) : c.next ? L(`Следующая смена: ${dayName(c.next)}, ${V(c.shift)}`, `Keyingi smena: ${dayName(c.next)}, ${VAL[c.shift]}`) : "";
+  const reqs = Backend.entries("worker").filter((e) => e.flow === "req").slice(0, 3);
+  shell("home", `${brandBar()}<div class="hero"><div class="wrap"><div><div class="lab">${esc(c.w.name)}, ${V(c.w.cat).toLowerCase()}. ${monthName(today()).split(" ")[0]}, ${L("заработано", "ishlab topildi")}</div><div class="huge" style="font-size:clamp(38px,11vw,60px)">${num(c.now.sum)} <small>${L("сум", "soʻm")}</small></div><div class="leg"><span>${L("Смен", "Smena")}: ${num(c.now.full + c.now.half / 2)}</span><span>${L("Часов", "Soat")}: ${num(c.now.hours)}</span></div></div><div class="plan"><b>${state}</b></div></div></div><div class="wrap demo">${L("Демо: человек и цифры придуманы", "Demo: odam va raqamlar toʻqima")}</div>`,
+  `<section><div class="grid"><a class="big hot" href="#new-issue">${ic("wrench")}${L(...FLOWS.issue.t)}</a><a class="big" href="#new-req">${ic("hand")}${L("Отгул, отпуск, аванс", "Javob, taʼtil, avans")}</a></div></section>
+  <div class="cols"><div>${sec(L("Мой месяц", "Mening oyim"), calendar(c.now, c.planned))}
+  ${last ? sec(L("Моя смена против нормы", "Smenamiz va norma"), `<div class="team">${c.team.map((x) => `<div><span class="mute">${dm(x.d)}</span><div class="meter"><i style="width:${x.n / mx * 100}%${x.n < c.norm ? ";background:var(--night)" : ""}"></i><u style="left:${c.norm / mx * 100}%"></u></div><b class="num">${num(x.n)}</b></div>`).join("")}</div><p class="note">${L(`Черта: норма ${num(c.norm)} уп. за смену. Последняя смена: ${last.n >= c.norm ? "норма сделана" : "не хватило " + num(c.norm - last.n)}.`, `Chiziq: smena normasi ${num(c.norm)} up. Oxirgi smena: ${last.n >= c.norm ? "norma bajarildi" : num(c.norm - last.n) + " yetmadi"}.`)}</p>`) : ""}</div>
+  <div>${c.news.length ? sec(L("Объявления", "Eʼlonlar"), `<div class="list">${c.news.map((e) => item("book", "", esc(e.v.text), `${dm(e.at)}, ${roleName(e.by)}`)).join("")}</div>`) : ""}
+  ${sec(L("Расчётный лист", "Hisob varaqasi"), `<details open><summary><div class="row"><b>${monthName(today())}, ${L("на сегодня", "bugungi")}</b></div></summary>${slip(c.now)}</details><details><summary><div class="row"><b>${monthName(c.was.days[0].d)}</b><b class="num">${uzs(c.was.sum)}</b></div></summary>${slip(c.was)}</details>`)}
+  ${reqs.length ? sec(L("Мои заявки", "Arizalarim"), `<div class="list">${reqs.map((e) => { const [a, b] = describe(e); return item("hand", e.status === "ok" ? "ok" : e.status === "off" ? "bad" : "warn", esc(a), esc(b), `<span class="tag">${reqState(e)}</span>`, `data-a="entry" data-id="${e.id}"`); }).join("")}</div>`) : ""}</div></div>`);
+}
+function viewIssues() {
+  const l = ["owner", "director", "tech"].includes(S.role) ? Backend.issues() : [], can = S.role === "tech";
+  shell("home", titleBar(L("Неполадки", "Nosozliklar"), 1), l.map((e) => { const v = e.v, done = v.state === "готово", min = done ? Math.max(1, Math.round((Date.parse(v.doneAt) - Date.parse(e.at)) / 6e4)) : 0;
+    return `<section><div class="row mute"><span>${dm(e.at)} ${e.at.slice(11)}, ${esc(v.who ? Backend.worker(v.who).name : roleName(e.by))}</span><span class="tag ${done ? "" : "warn"}">${V(v.state)}</span></div><h2 style="margin-block:4px">${esc(v.descr)}</h2><p>${V(PLANTS[v.plant - 1].name)}, ${V(Backend.line(v.line)?.name)}, ${V(v.kind).toLowerCase()}</p>${v.stop === "да" && !done ? `<div class="alert bad">${ic("stop")}<span>${L("Линия стоит", "Liniya toʻxtagan")}</span></div>` : ""}${v.photo ? `<img class="ph" src="${esc(v.photo)}" alt="${L("Фото неполадки", "Nosozlik surati")}">` : ""}${done ? `<p class="mute">${L("Решено за", "Hal qilindi:")} ${min < 60 ? `${min} ${L("мин", "daqiqa")}` : `${num(min / 60, 1)} ${L("ч", "soat")}`}</p>` : can ? `<div class="two">${v.state === "новая" ? `<button class="cta" data-a="issue" data-id="${e.id}" data-v="в работе">${L("Беру в работу", "Ishga olaman")}</button>` : ""}<button class="cta ${v.state === "новая" ? "sec" : ""}" data-a="issue" data-id="${e.id}" data-v="готово">${L("Готово", "Tayyor")}</button></div>` : ""}</section>`; }).join("") || none(L("Неполадок нет.", "Nosozlik yoʻq.")));
+}
 function viewHome() {
+  if (S.role === "worker") return viewCabinet();
   const d = Backend.home(S.role, S.date), left = d.todo.filter((x) => !x.done);
   let top = brandBar(), b = "";
   if (d.series) {
@@ -115,7 +148,7 @@ function viewHome() {
   if (d.ship) T.push(tile(L("Отгружено за сутки", "Sutkada joʻnatildi"), `${num(d.ship.day)} ${up()}`, `${L("машин", "mashina")}: ${d.ship.cars}`, "reports-sh"));
   if (d.stock != null) T.push(tile(L("На складе сейчас", "Hozir omborda"), `${num(d.stock)} ${up()}`, d.fin ? usd(d.fin.stockUsd) : L("по учёту", "hisob boʻyicha"), "reports-st"));
   if (d.dealer) T.push(tile(d.dealer.dealer.debt >= 0 ? L("Долг дилера", "Diler qarzi") : L("Аванс дилера", "Diler avansi"), usd(Math.abs(d.dealer.dealer.debt)), `${L("цена", "narx")} ${usd(d.dealer.price)}`, "reports-dl"));
-  if (d.fin) T.push(tile(L("Результат месяца", "Oy natijasi"), `<span style="display:inline;font:inherit;color:inherit">${usd(d.fin.result)}</span>`, L("без зарплат", "ish haqisiz"), "reports-fn"));
+  if (d.fin) T.push(tile(L("Результат месяца", "Oy natijasi"), `<span style="display:inline;font:inherit;color:inherit">${usd(d.fin.result)}</span>`, L("после затрат", "xarajatlardan keyin"), "reports-fn"));
   if (d.raw) if (S.role === "raw") T.push(tile(L("Сырья за месяц", "Oylik xomashyo"), `${num(d.raw.tons)} ${L("т", "t")}`, `${L("поставок", "yetkazish")}: ${d.raw.n}`, "reports-rw"));
   if (d.book && S.role === "acc") T.push(tile(L("Расходы за месяц", "Oylik chiqim"), mlrd(Object.entries(d.book).reduce((a, [k, x]) => k === "приход" ? a : a + x, 0)), L("сум", "soʻm"), "reports-bk"));
   if (T.length) b += `<section><div class="tiles">${T.join("")}</div></section>`;
@@ -139,6 +172,9 @@ const fig = (l, x, u = "") => `<div><div class="mute">${l}</div><div class="fig"
 const none = (t) => `<p class="empty">${t}</p>`;
 const sec = (h, x) => `<section><h2>${h}</h2>${x}</section>`;
 const RENDER = {
+  tm: (d) => `<div class="cols"><div>${sec(L("Кто на смене", "Kim smenada"), d.today.map((p) => `<div class="blk"><div class="row"><h3>${V(p.name)}</h3><b class="num">${p.inn.length || p.was.length} ${L("чел.", "kishi")}</b></div><p class="mute">${(p.inn.length ? p.inn : p.was).map((x) => `${esc(x.w.name)} ${x.a.tin}`).join(", ") || L("никого", "hech kim")}</p>${p.miss.length ? `<div class="alert">${ic("warn")}<span>${L("Нет отметки", "Belgi yoʻq")}: ${p.miss.map((x) => esc(x.w.name)).join(", ")}</span></div>` : ""}</div>`).join(""))}
+    ${sec(L("Зарплаты за месяц", "Oylik ish haqi"), `<div class="fig">${num(d.total)} <small>${L("сум", "soʻm")}</small></div>${bars(PLANTS.map((p) => [V(p.name), d.rows.filter((r) => r.plant === p.id).reduce((a, r) => a + r.sum, 0)]), mlrd)}${bars(Object.keys(CATS).map((c) => [V(c), d.rows.filter((r) => r.cat === c).reduce((a, r) => a + r.sum, 0)]), mlrd, "alt")}`)}</div>
+    ${sec(L("По людям", "Xodimlar boʻyicha"), d.rows.map((r) => `<details><summary><div class="row"><b>${esc(r.name)}</b><b class="num">${uzs(r.sum)}</b></div><div class="row mute"><span>${V(r.cat)}, ${V(PLANTS[r.plant - 1].name)}</span><span class="${r.miss ? "badt" : ""}">${num(r.full + r.half / 2)} ${L("смен", "smena")}</span></div></summary>${calendar(r)}${slip(r)}</details>`).join(""))}</div>`,
   st: (d) => `<div class="cols">${d.plants.map((p) => sec(V(p.name), `<div class="fig">${num(p.total)} <small>${up()}</small></div>${matrixT(p)}`)).join("")}</div>`,
   pr: (d) => `<div class="cols">${d.plants.map((p) => { const pct = p.plan ? Math.round(p.month * 100 / p.plan) : 0; return sec(V(p.name), `${p.stopped.map((l) => `<div class="alert bad">${ic("stop")}<span>${V(l.name)} ${V("стоит")} ${L("с", "–")} ${dm(l.since)}, ${l.days} ${L("дн.", "kun")}</span></div>`).join("")}
     <div class="pair">${fig(L("За сутки", "Sutkada"), num(p.day + p.night))}${fig(L("За месяц", "Oy boʻyicha"), num(p.month))}</div>${p.plan ? `${meter(pct, d.passed)}<p class="mute">${L(`План ${num(p.plan)}: сделано ${pct}%, прошло ${d.passed}% месяца`, `Reja ${num(p.plan)}: bajarildi ${pct}%, oyning ${d.passed}% oʻtdi`)}</p>` : ""}
@@ -149,7 +185,7 @@ const RENDER = {
   rw: (d) => { const t = d.rows.reduce((a, r) => a + +r.tons, 0), u = d.rows.reduce((a, r) => a + +r.amount, 0);
     return sec(L("Приход за месяц", "Oylik kirim"), d.rows.length ? `<div class="pair">${fig(L("Пришло", "Keldi"), num(t), L("т", "t"))}${fig(L("Счета", "Hisoblar"), usd(u))}</div><p class="mute">${L("Средняя цена", "Oʻrtacha narx")} ${num(u / t / 1000)} $/${L("кг", "kg")}</p>
     ${d.rows.map((r) => { const e = r.exp.reduce((a, x) => a + +x[1], 0); return `<details><summary><div class="row"><b>${dm(r.date)}, ${V(r.material)}</b><b class="num">${num(r.tons)} ${L("т", "t")}</b></div><div class="row mute"><span>${V(r.plant)}, ${V(r.transport)}</span><span class="${r.customs == null ? "warnt" : ""}">${r.customs == null ? L("нет растаможки", "bojxona yoʻq") : usd(+r.amount)}</span></div></summary>${kv(L("Цена", "Narx"), `${num(r.price)} $/${L("кг", "kg")}`)}${kv(L("Счёт-фактура", "Hisob-faktura"), usd(+r.amount))}${kv(L("Растаможка", "Bojxona"), uzs(r.customs))}${kv(L("Расход по поставке", "Yetkazish xarajati"), uzs(e))}<p class="mute">${r.exp.map((x) => `${V(x[0])} ${num(x[1])}`).join(", ")}</p></details>`; }).join("")}` : none(L("В этом месяце поставок не было.", "Bu oyda xomashyo kelmadi."))); },
-  dn: (d) => `<div class="cols"><div>${sec(L("Линии сейчас", "Liniyalar hozir"), `<div class="list">${d.lines.map((l) => item(l.stopped ? "stop" : "check", l.stopped ? "bad" : "ok", V(l.name), V(l.plant), `<span class="tag">${l.stopped ? `${V("стоит")} ${l.days} ${L("дн.", "kun")}` : V("работает")}</span>`)).join("")}</div>`)}
+  dn: (d) => `<div class="cols"><div><section><a class="cta sec" href="#issues">${ic("wrench")}${L("Неполадки от людей", "Xodimlar xabarlari")}: ${Backend.issues().filter((e) => e.v.state !== "готово").length}</a></section>${sec(L("Линии сейчас", "Liniyalar hozir"), `<div class="list">${d.lines.map((l) => item(l.stopped ? "stop" : "check", l.stopped ? "bad" : "ok", V(l.name), V(l.plant), `<span class="tag">${l.stopped ? `${V("стоит")} ${l.days} ${L("дн.", "kun")}` : V("работает")}</span>`)).join("")}</div>`)}
     ${sec(L("Простои за месяц", "Oylik toʻxtashlar"), d.hours ? `<div class="fig">${num(d.hours)} <small>${L("часов", "soat")}</small></div>${bars(d.reasons.map(([n, x]) => [V(n), x]), (x) => `${num(x)} ${L("ч", "soat")}`, "alt")}<div class="list">${d.down.map((r) => item("clock", "", `${dm(r.date)}, ${V(r.reason)}`, `${r.line}${r.note ? ". " + esc(r.note) : ""}`, `<b class="num">${num(r.hours)} ${L("ч", "soat")}</b>`)).join("")}</div>` : none(L("Простоев не отмечено.", "Toʻxtash belgilanmagan.")))}</div>
     ${sec(L("Ремонты за месяц", "Oylik taʼmirlar"), d.repairs.length ? `<div class="list">${d.repairs.map((r) => item("wrench", "", esc(r.descr), `${dm(r.date)}, ${r.line}`, `<b class="num">${r.cost ? mlrd(+r.cost) : "—"}</b>`)).join("")}</div><p class="note">${L("Суммы в сумах.", "Summalar soʻmda.")}</p>` : none(L("Ремонтов не было.", "Taʼmir boʻlmadi.")))}</div>`,
   dl: (d) => { const x = d.dealer; return `<div class="cols"><div>${sec(x.debt >= 0 ? L("Долг дилера", "Diler qarzi") : L("Аванс дилера", "Diler avansi"), `<div class="fig" style="font-size:44px">${usd(Math.abs(x.debt))}</div>${kv(L("Отгружено на сумму", "Joʻnatilgan summa"), usd(x.accrued))}${kv(L("Оплачено", "Toʻlangan"), usd(x.paid))}${kv(L("Цена за упаковку", "Upakovka narxi"), usd(d.price))}`)}
@@ -157,15 +193,15 @@ const RENDER = {
     ${sec(L("Оплаты за месяц", "Oylik toʻlovlar"), `<div class="fig">${usd(x.monthPaid)}</div><div class="list">${x.payments.map((p) => item("money", "ok", p.currency === "USD" ? usd(p.amount) : uzs(p.amount), `${dm(p.date)}${p.note ? ", " + esc(p.note) : ""}`, p.currency === "USD" ? "" : `<b class="num">${usd(p.usd)}</b>`)).join("")}</div><p class="note">${L("Сумы пересчитаны в доллары по демо-курсу", "Soʻm demo kurs boʻyicha dollarga oʻtkazildi")} ${num(RATE)}.</p>`)}</div>`; },
   bk: (d) => { const out = d.totals.filter(([k, x]) => k !== "приход" && x).sort((a, b) => b[1] - a[1]), inn = d.totals.find(([k]) => k === "приход")[1];
     return `<div class="cols">${sec(L("Расходы за месяц", "Oylik chiqimlar"), `<div class="fig">${mlrd(out.reduce((a, x) => a + x[1], 0))} <small>${L("сум", "soʻm")}</small></div>${bars(out.map(([k, x]) => [Cap(V(k)), x]), mlrd)}${kv(L("Приход, кроме дилера", "Kirim, dilerdan tashqari"), uzs(inn))}`)}${sec(L("Записи", "Yozuvlar"), `<div class="list">${d.rows.map((r) => item(r.kind === "приход" ? "out" : "hand", r.kind === "приход" ? "ok" : "", Cap(V(r.kind)) + (r.category ? ", " + V(r.category) : ""), [dm(r.date), esc(r.who), esc(r.note)].filter(Boolean).join(", "), `<b class="num">${mlrd(r.amount)}</b>`)).join("") || none(L("Записей пока нет.", "Yozuvlar hali yoʻq."))}</div>`)}</div>`; },
-  fn: (d) => { const c = d.costs, N = { raw: ["Сырьё", "Xomashyo"], customs: ["Растаможка", "Bojxona"], rawExp: ["Расход по поставкам", "Yetkazish xarajatlari"], utilities: ["Свет, газ, охрана и прочее", "Elektr, gaz, qoʻriqlash va b."], expense: ["Расходы бухгалтерии", "Buxgalteriya chiqimlari"], repairs: ["Ремонты", "Taʼmirlar"], unexpected: ["Непредвиденные", "Kutilmagan"] };
-    return `<div class="cols"><div>${sec(L("Результат месяца", "Oy natijasi"), `<div class="fig ${d.result >= 0 ? "good" : "badt"}" style="font-size:46px">${d.result >= 0 ? "+" : ""}${usd(d.result)}</div>${kv(L("Продажи", "Sotuv"), usd(d.sales.month))}${kv(L("Затраты", "Xarajatlar"), usd(d.costTotal))}<p class="note">${L("Зарплат здесь пока нет: они появятся из табеля Face ID.", "Ish haqi hali yoʻq: Face ID tabelidan qoʻshiladi.")}</p>`)}
+  fn: (d) => { const c = d.costs, N = { salaries: ["Зарплаты", "Ish haqi"], raw: ["Сырьё", "Xomashyo"], customs: ["Растаможка", "Bojxona"], rawExp: ["Расход по поставкам", "Yetkazish xarajatlari"], utilities: ["Свет, газ, охрана и прочее", "Elektr, gaz, qoʻriqlash va b."], expense: ["Расходы бухгалтерии", "Buxgalteriya chiqimlari"], repairs: ["Ремонты", "Taʼmirlar"], unexpected: ["Непредвиденные", "Kutilmagan"] };
+    return `<div class="cols"><div>${sec(L("Результат месяца", "Oy natijasi"), `<div class="fig ${d.result >= 0 ? "good" : "badt"}" style="font-size:46px">${d.result >= 0 ? "+" : ""}${usd(d.result)}</div>${kv(L("Продажи", "Sotuv"), usd(d.sales.month))}${kv(L("Затраты", "Xarajatlar"), usd(d.costTotal))}`)}
     ${sec(L("На одну упаковку", "Bitta upakovkaga"), kv(L("Затраты", "Xarajat"), usd(d.perPack)) + kv(L("Цена дилеру", "Diler narxi"), usd(d.price)) + kv(L("Остаётся", "Qoladi"), usd(d.perPack == null ? null : d.price - d.perPack), d.price >= d.perPack ? "good" : "badt") + `<p class="note">${L("Грубо: все затраты месяца делятся на выпуск месяца.", "Taxminan: oy xarajatlari oylik ishlab chiqarishga boʻlinadi.")}</p>`)}</div>
     <div>${sec(L("Куда ушли деньги", "Pul qayerga ketdi"), bars(Object.entries(c).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).map(([k, x]) => [L(...N[k]), x]), usd))}
     ${sec(L("Товар на складах", "Ombordagi mahsulot"), d.stock.map((p) => kv(`${V(p.plant)}, ${num(p.packs)} ${up()}`, usd(p.usd))).join("") + kv(L("Всего", "Jami"), usd(d.stockUsd)))}</div></div>`; },
 };
 function viewReports(tab) {
   const T = R().tabs; if (!T.length) return go("home"); if (!T.includes(tab)) tab = T.includes(S.tab) ? S.tab : T[0]; S.tab = tab;
-  const d = Backend.report(S.role, tab, S.date), month = ["rw", "dn", "dl", "bk", "fn"].includes(tab);
+  const d = Backend.report(S.role, tab, S.date), month = ["rw", "dn", "dl", "bk", "tm", "fn"].includes(tab);
   shell("reports", `${titleBar(L("Отчёты", "Hisobotlar"))}<div class="wrap"><div class="tabs">${T.map((t) => `<a href="#reports-${t}" class="${t === tab ? "on" : ""}">${L(...TAB[t])}</a>`).join("")}</div>${tab === "st" ? `<div class="demo">${L("Остаток на сейчас. Демо-данные.", "Hozirgi qoldiq. Demo maʼlumotlar.")}</div>` : dateBar(month)}${tab === "pr" ? `<div style="padding-bottom:18px">${chart(d.series)}</div>` : ""}</div>`, RENDER[tab](d));
   const on = $(".tabs .on"); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60;
 }
@@ -195,6 +231,8 @@ function drawField(f) {
   if (f.type === "choice") return `<div class="l">${lab}</div><div class="chips" role="group" aria-label="${lab}">${f.opts(v).map(([k, n]) => `<button type="button" data-a="set" data-k="${f.k}" data-v="${esc(k)}" aria-pressed="${String(v[f.k]) === String(k)}" class="${String(v[f.k]) === String(k) ? "on" : ""}">${esc(n)}</button>`).join("")}</div>`;
   if (f.type === "num") { const c = f.calc?.(v), u = f.unit ? L(...f.unit) : v.currency === "UZS" ? L("сум", "soʻm") : "$"; return `<label for="${id}">${lab}</label><div class="in"><input class="x" id="${id}" inputmode="decimal" autocomplete="off" data-n="${f.k}" value="${show(v[f.k])}"><span>${u}</span></div><div class="mute" data-hint="${f.k}">${hint(f, v)}</div>${f.quick ? `<div class="chips" style="margin-top:8px">${f.quick.map((q) => `<button type="button" data-a="set" data-k="${f.k}" data-v="${q}">${q}</button>`).join("")}</div>` : ""}${f.calc ? `<div class="chips" style="margin-top:8px"><button type="button" data-a="calc" data-k="${f.k}" ${c ? "" : "hidden"}>${L("Подставить", "Qoʻyish")} ${usd(c)}</button></div>` : ""}`; }
   if (f.type === "text") return `<label for="${id}">${lab}</label><input class="x" id="${id}" autocomplete="off" data-t="${f.k}" ${f.upper ? 'autocapitalize="characters"' : ""} placeholder="${f.ph ?? ""}" value="${esc(v[f.k])}">${f.sug ? `<div class="chips" style="margin-top:8px">${f.sug().map((x) => `<button type="button" data-a="set" data-k="${f.k}" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : ""}`;
+  if (f.type === "day") return `<label for="${id}">${lab}</label><input class="x" type="date" id="${id}" value="${v.date}" data-day>`;
+  if (f.type === "photo") return `<div class="l">${lab}</div><label class="cta sec" for="${id}">${ic("plus")}${v.photo ? L("Заменить фото", "Suratni almashtirish") : L("Добавить фото", "Surat qoʻshish")}</label><input type="file" accept="image/*" id="${id}" data-photo class="hid">${v.photo ? `<img class="ph" src="${esc(v.photo)}" alt="">` : ""}`;
   if (f.type === "rows") return `<div class="l">${lab}</div>${f.rows(v).map((n, i) => `<div class="q"><label class="t" for="${id}-${i}"><b style="font-size:16px">${V(n)}</b></label><input class="w" id="${id}-${i}" inputmode="decimal" autocomplete="off" placeholder="0" data-r="${f.k}" data-id="${esc(n)}" value="${show(v[f.k]?.[n])}"></div>`).join("")}`;
   // упаковки: бренд переключается, цифры всех брендов сохраняются одной записью
   const items = productsOf(v.plant), brands = [...new Set(items.map((p) => p.brand))];
@@ -225,13 +263,13 @@ function foot() {
 }
 function submit(confirmed) {
   const v = F.v, cfg = FLOWS[F.flow];
-  F.err = cfg.f.filter((f) => (!f.when || f.when(v)) && (Number.isNaN(v[f.k]) || (f.max && v[f.k] > f.max) || (f.type === "choice" && v[f.k] == null) || (f.type === "date" && (!v.date || v.date > today())) || (f.req && (f.type === "num" ? !(v[f.k] > 0) : !String(v[f.k] ?? "").trim())) || (f.type === "qty" && F.flow === "ship" && !sumQ(v.qty)) || (["qty", "rows"].includes(f.type) && Object.values(v[f.k] ?? {}).some(Number.isNaN)))).map((f) => f.k);
+  F.err = cfg.f.filter((f) => (!f.when || f.when(v)) && (Number.isNaN(v[f.k]) || (f.max && v[f.k] > f.max) || (f.type === "choice" && v[f.k] == null) || (["date", "day"].includes(f.type) && (!v.date || f.type === "date" && v.date > today())) || (f.req && (f.type === "num" ? !(v[f.k] > 0) : !String(v[f.k] ?? "").trim())) || (f.type === "qty" && F.flow === "ship" && !sumQ(v.qty)) || (["qty", "rows"].includes(f.type) && Object.values(v[f.k] ?? {}).some(Number.isNaN)))).map((f) => f.k);
   if (F.err.length) { drawForm(); $(".f.err").scrollIntoView({ block: "center" }); return toast(L("Заполните отмеченное красным", "Qizil bilan belgilanganini toʻldiring")); }
   const wasEdit = F.edit, before = wasEdit ? structuredClone(Backend.entry(wasEdit)) : null, r = Backend.save(S.role, F.flow, structuredClone(v), F.edit, confirmed);
   if (r.status === "warn") return sheet(`<h2>${L("Точно?", "Aniqmi?")}</h2>${r.warn.map((x) => `<div class="alert">${ic("warn")}<span>${esc(x)}</span></div>`).join("")}<button class="cta" data-a="close">${L("Исправить", "Tuzatish")}</button><button class="cta sec" data-a="sure">${S.role === "owner" ? L("Всё верно, сохранить", "Toʻgʻri, saqlash") : L("Всё верно, отправить на одобрение", "Toʻgʻri, tasdiqqa yuborish")}</button>`);
-  mem.set(draftKey(), null); closeSheet(); S.date = v.date > S.date ? v.date : S.date;
+  mem.set(draftKey(), null); closeSheet(); S.date = v.date > S.date && v.date <= today() ? v.date : S.date;
   const undo = F.flow === "lines" ? null : () => { if (before) { Backend.save(S.role, before.flow, before.v, before.id, true); Backend.setStatus(S.role, before.id, before.status); } else Backend.setStatus(S.role, r.id, "off"); render(); };
-  const m = r.status === "wait" ? L("Отправлено на одобрение", "Tasdiqqa yuborildi") : L("Сохранено", "Saqlandi");
+  const m = F.flow === "req" ? L("Заявка отправлена директору", "Ariza direktorga yuborildi") : r.status === "wait" ? L("Отправлено на одобрение", "Tasdiqqa yuborildi") : L("Сохранено", "Saqlandi");
   F = null; go("home"); toast(m, undo);
 }
 
@@ -242,7 +280,7 @@ function viewLog() {
   let last = "", h = kinds.length > 1 ? `<div class="chips line" style="padding-top:18px">${["all", ...kinds].map((k) => `<button data-a="filter" data-v="${k}" class="${k === S.filter ? "on" : ""}">${k === "all" ? L("Все", "Hammasi") : L(...FLOWS[k].t)}</button>`).join("")}</div>` : "";
   let open = false;
   for (const e of page) { const d = e.at.slice(0, 10); if (d !== last) { h += `${open ? "</div></section>" : ""}<section><h2>${dateLabel(d)}</h2><div class="list">`; open = true; last = d; }
-    const [a, b] = describe(e); h += item(FLOWS[e.flow].i, "", `${L(...FLOWS[e.flow].t)}: ${esc(a)}`, `${e.at.slice(11)}${S.role === "owner" ? ", " + roleName(e.by) : ""}${b ? ", " + esc(b) : ""}`, e.status === "wait" ? `<span class="tag warn">${L("ждёт", "kutmoqda")}</span>` : e.status === "off" ? `<span class="tag off">${L("отменено", "bekor")}</span>` : e.log.length ? `<span class="tag">${L("исправлено", "tuzatilgan")}</span>` : ic("right"), `data-a="entry" data-id="${e.id}"`); }
+    const [a, b] = describe(e); h += item(FLOWS[e.flow].i, "", `${L(...FLOWS[e.flow].t)}: ${esc(a)}`, `${e.at.slice(11)}${S.role === "owner" ? ", " + roleName(e.by) : ""}${b ? ", " + esc(b) : ""}`, e.status === "wait" ? `<span class="tag warn">${L("ждёт", "kutmoqda")}</span>` : e.flow === "req" && e.status === "ok" ? `<span class="tag">${reqState(e)}</span>` : e.status === "off" ? `<span class="tag off">${L("отменено", "bekor")}</span>` : e.log.length ? `<span class="tag">${L("исправлено", "tuzatilgan")}</span>` : ic("right"), `data-a="entry" data-id="${e.id}"`); }
   h += open ? "</div></section>" : none(L("Вы ещё ничего не вносили.", "Siz hali hech narsa kiritmadingiz."));
   if (list.length > page.length) h += `<button class="cta sec" data-a="moreLog">${L("Показать ещё", "Yana koʻrsatish")}</button>`;
   shell("log", titleBar(S.role === "owner" ? L("Журнал записей", "Yozuvlar jurnali") : L("Мои записи", "Yozuvlarim")), h);
@@ -262,7 +300,7 @@ function viewApprove() {
 function viewMore() {
   const langs = [["ru", "Русский"], ["uz", "Oʻzbekcha"], ["uzc", "Ўзбекча"]];
   shell("more", titleBar(L("Ещё", "Yana")), `<section><h2>${L("Язык", "Til")}</h2><div class="chips">${langs.map(([k, n]) => `<button data-a="lang" data-v="${k}" class="${LANG === k ? "on" : ""}">${n}</button>`).join("")}</div></section>
-    <div class="cols"><section><h2>${L("Кто что видит", "Kim nimani koʻradi")}</h2>${Object.entries(ROLES).map(([k, r]) => `<details><summary><div class="row"><b>${roleName(k)}</b><span class="mute">${r.plant ? V(PLANTS[r.plant - 1].name) : L("оба завода", "ikkala zavod")}</span></div></summary><p><span class="mute">${L("Видит", "Koʻradi")}:</span> ${r.tabs.map((t) => L(...TAB[t])).join(", ") || L("только свои записи", "faqat oʻz yozuvlarini")}</p><p><span class="mute">${L("Вносит", "Kiritadi")}:</span> ${r.flows.map((f) => L(...FLOWS[f].t)).join(", ") || L("ничего", "hech narsa")}</p></details>`).join("")}</section>
+    <div class="cols"><section><h2>${L("Кто что видит", "Kim nimani koʻradi")}</h2>${Object.entries(ROLES).map(([k, r]) => `<details><summary><div class="row"><b>${roleName(k)}</b><span class="mute">${r.plant ? V(PLANTS[r.plant - 1].name) : L("оба завода", "ikkala zavod")}</span></div></summary><p><span class="mute">${L("Видит", "Koʻradi")}:</span> ${r.tabs.map((t) => L(...TAB[t])).join(", ") || (k === "worker" ? L("только свои смены, зарплату и заявки", "faqat oʻz smenalari, ish haqi va arizalari") : L("только свои записи", "faqat oʻz yozuvlarini"))}</p><p><span class="mute">${L("Вносит", "Kiritadi")}:</span> ${r.flows.map((f) => L(...FLOWS[f].t)).join(", ") || L("ничего", "hech narsa")}</p></details>`).join("")}</section>
     <section><h2>${L("Это пилот", "Bu pilot")}</h2><p>${L("Цифры придуманы, с базой заводов приложение ещё не связано. Всё, что вы внесёте, останется только в этом телефоне и сбросится завтра.", "Raqamlar toʻqima, ilova zavod bazasiga hali ulanmagan. Kiritganlaringiz faqat shu telefonda qoladi va ertaga tozalanadi.")}</p><div style="margin-top:14px"><button class="cta sec" data-a="reset">${ic("reset")}${L("Начать демо заново", "Demoni qaytadan boshlash")}</button></div></section></div>`);
 }
 
@@ -289,6 +327,7 @@ const A = {
   brand: (d) => { F.brand = d.v; drawForm(); },
   step: (d) => { const q = F.v.qty ??= {}; q[d.id] = Math.max(0, (+q[d.id] || 0) + +d.d); document.getElementById("q-" + d.id).value = q[d.id] || ""; foot(); },
   sure: () => submit(true), close: closeSheet, undo: () => { $("#toast").classList.remove("on"); undoFn?.(); },
+  issue: (d) => { Backend.issueState(S.role, +d.id, d.v); render(1); toast(d.v === "готово" ? L("Закрыто, автор увидит", "Yopildi, muallif koʻradi") : L("Взято в работу", "Ishga olindi")); },
   filter: (d) => { S.filter = d.v; S.more = null; render(); }, moreLog: () => { S.more = (S.more ?? 40) + 40; render(1); },
   entry: (d) => entrySheet(Backend.entry(+d.id)),
   edit: (d) => { S.preset = { edit: +d.id }; closeSheet(); go("new-" + Backend.entry(+d.id).flow); },
@@ -304,7 +343,11 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 document.addEventListener("submit", (e) => { e.preventDefault(); submit(false); });
-document.addEventListener("change", (e) => { if ("date" in e.target.dataset && F) { F.v.date = e.target.value; loadExisting(); drawForm(); } });
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if ("day" in t.dataset && F) F.v.date = t.value || today();
+  if ("photo" in t.dataset && F && t.files[0]) { const form = F; shrink(t.files[0]).then((x) => { if (F !== form) return; F.v.photo = x; drawForm(); }, () => toast(L("Не получилось открыть фото", "Suratni ochib boʻlmadi"))); }
+  if ("date" in t.dataset && F) { F.v.date = e.target.value; loadExisting(); drawForm(); } });
 document.addEventListener("input", (e) => {
   if (!F) return; const t = e.target, d = t.dataset;
   if (d.n) F.v[d.n] = parse(t.value); else if (d.t) F.v[d.t] = FLOWS[F.flow].f.find((f) => f.k === d.t).upper ? t.value.toUpperCase() : t.value;
@@ -312,6 +355,11 @@ document.addEventListener("input", (e) => {
   t.closest(".f").classList.remove("err"); foot();
 });
 
+// Фото уменьшаем в телефоне: быстрее уходит при слабом интернете
+async function shrink(file) {
+  const url = URL.createObjectURL(file), img = new Image(); img.src = url;
+  try { await img.decode(); const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * k; c.height = img.height * k; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .7); } finally { URL.revokeObjectURL(url); }
+}
 const startDate = () => ["owner", "director"].includes(S.role) ? addDays(today(), -1) : today();
 function render(keep) {
   const [view, sub] = location.hash.slice(1).split("-"), y = scrollY;
@@ -321,7 +369,7 @@ function render(keep) {
     if (view === "reports") viewReports(sub);
     else if (view === "new" && R().flows.length) shell("new", titleBar(L("Что внести?", "Nima kiritamiz?")), `<section>${flowBtns()}</section>`);
     else if (view === "log" && R().flows.length) viewLog();
-    else if (view === "more") viewMore(); else if (view === "approve") viewApprove(); else viewHome();
+    else if (view === "more") viewMore(); else if (view === "approve") viewApprove(); else if (view === "issues") viewIssues(); else viewHome();
   }
   if (view === "home" && sub === "unit") $("#unit")?.scrollIntoView(); else scrollTo(0, keep ? y : 0);
 }

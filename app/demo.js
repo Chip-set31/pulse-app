@@ -19,25 +19,32 @@ const RATE = 12100; // демо-курс
 
 // Роли: что видит и что вносит. plant — только один завод.
 const ROLES = {
-  owner: { ru: "Владелец", uz: "Egasi", tabs: ["rw", "pr", "st", "sh", "dn", "dl", "bk", "fn"], flows: ["price", "pay", "plan"] },
-  director: { ru: "Директор", uz: "Direktor", tabs: ["pr", "st", "sh", "dn"], flows: ["prod"] },
+  owner: { ru: "Владелец", uz: "Egasi", tabs: ["rw", "pr", "st", "sh", "dn", "dl", "bk", "tm", "fn"], flows: ["price", "pay", "plan", "news"] },
+  director: { ru: "Директор", uz: "Direktor", tabs: ["pr", "st", "sh", "dn", "tm"], flows: ["prod", "issue", "news"] },
   ship: { ru: "Отгрузка", uz: "Joʻnatish", plant: 1, tabs: ["st", "sh"], flows: ["ship", "noship"] },
-  tech: { ru: "Технолог", uz: "Texnolog", tabs: ["dn"], flows: ["down", "lines", "use"] },
+  tech: { ru: "Технолог", uz: "Texnolog", tabs: ["dn"], flows: ["down", "lines", "use", "issue"] },
   raw: { ru: "Сырьё", uz: "Xomashyo", tabs: ["rw"], flows: ["raw"] },
   supply: { ru: "Хозчасть", uz: "Xoʻjalik", plant: 1, tabs: [], flows: ["power", "gas", "repair", "septic"] },
   acc: { ru: "Бухгалтер", uz: "Buxgalter", tabs: ["bk"], flows: ["cin", "cout", "util", "unexp"] },
+  worker: { ru: "Рабочий", uz: "Ishchi", plant: 1, tabs: [], flows: ["issue", "req"] },
   dealer: { ru: "Дилер", uz: "Diler", tabs: ["st", "dl"], flows: [] },
 };
 
+// Рабочие (имена придуманы). rate — за полную смену 12 ч, в сумах. team 0..3: две бригады днём, две ночью, график 2 через 2.
+const CATS = { "Оператор": 280000, "Помощник": 220000, "Упаковщик": 190000, "Грузчик": 180000 };
+const WORKERS = ["Алишер К.", "Бобур Т.", "Достон Р.", "Жасур М.", "Илхом С.", "Камол Н.", "Лазиз О.", "Мурод Э.", "Нодир А.", "Отабек Ю.", "Рустам Х.", "Санжар Б.", "Тимур Г.", "Улугбек П.", "Фаррух Д.", "Шерзод И.", "Элдор В.", "Юсуф Ш.", "Азиз Л.", "Хасан Ж."]
+  .map((name, i) => ({ id: i + 1, name, plant: i < 12 ? 1 : 2, team: i % 4, cat: Object.keys(CATS)[i < 4 ? 0 : i < 8 ? 1 : i < 12 ? 2 : [0, 0, 0, 0, 2, 2, 3, 3][i - 12]] }));
+const ME = 1; // в демо кабинет открыт от имени первого рабочего
+
 const Backend = (() => {
-  const KEY = "inpulse-demo-1";
+  const KEY = "inpulse-demo-2";
   let db;
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* без памяти тоже работает */ } } };
 
   function seed() {
     let s = 20261; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
     const vary = (x, k = .12) => Math.round(x * (1 - k + rnd() * 2 * k));
-    const today = TODAY(), start = m0(addDays(m0(today), -1));
+    const today = TODAY(), y = addDays(today, -1), start = m0(addDays(m0(today), -1));
     db = {
       day: today, next: 1, entries: [], opening: {},
       lines: [
@@ -58,13 +65,14 @@ const Backend = (() => {
       for (const l of db.lines) {
         if (l.since && d >= l.since) continue;
         for (const shift of ["день", "ночь"]) {
-          if (isToday && (shift === "ночь" || l.id === 3)) continue; // сегодня ещё не всё внесено
+          if (l.id === 3 && (isToday || d === addDays(today, -1) && shift === "ночь")) continue; // «забыли внести» — видно в напоминаниях
           const base = { 1: 430, 2: 260, 3: 235 }[l.id] * (shift === "ночь" ? .88 : 1);
           const b = mix[l.plant][l.plant === 1 ? (rnd() < .5 ? 0 : 1 + Math.floor(rnd() * 3)) : 0][0];
           const qty = {}; let total = vary(base);
           if (i % 11 === 6 && l.id === 1) total = Math.round(total * .55);
           [[2, .22], [3, .33], [5, .45]].forEach(([th, k]) => qty[`${b}-${th}`] = Math.round(total * k));
           put("prod", "director", d, { plant: l.plant, line: l.id, shift, qty }, t(shift === "день" ? 20 : 8));
+          if (shift === "ночь") db.entries.at(-1).at = `${addDays(d, 1)}T${t(8)}`; // ночь вносят утром
           made[l.plant] += Object.values(qty).reduce((a, x) => a + x, 0);
         }
       }
@@ -100,7 +108,12 @@ const Backend = (() => {
     }
     put("price", "owner", start, { price: 7.4 }, "09:00");
     for (const m of [start, m0(today)]) { put("plan", "owner", m, { month: m, plant: 1, packs: 34000 }, "09:00"); put("plan", "owner", m, { month: m, plant: 2, packs: 12500 }, "09:00"); }
-    db.entries.push({ id: db.next++, flow: "ship", by: "ship", at: `${today}T16:42`, v: { date: today, plant: 1, qty: { "Nanoplex-5": 3400 }, transport: "фура", truck: "01K777BA" }, status: "wait", log: [] });
+    db.entries.push({ id: db.next++, flow: "ship", by: "ship", at: `${y}T16:42`, v: { date: y, plant: 1, qty: { "Nanoplex-5": 3400 }, transport: "фура", truck: "01K777BA" }, status: "wait", log: [] });
+    db.entries.push({ id: db.next++, flow: "req", by: "worker", at: `${y}T13:20`, v: { date: today, who: 6, kind: "Аванс", amount: 800000, note: "" }, status: "wait", log: [] });
+    put("issue", "worker", y, { who: 5, plant: 1, line: 1, kind: "Поломка", descr: "Экструдер шумит, греется подшипник", stop: "нет", state: "новая" }, "17:40");
+    put("issue", "director", addDays(today, -3), { plant: 2, line: 3, kind: "Качество", descr: "Плита 5 см с волной по краю", stop: "нет", state: "готово", doneAt: `${addDays(today, -3)}T15:10` }, "11:05");
+    put("news", "director", y, { place: "Все", text: "Завтра в 08:15 короткий инструктаж по безопасности у входа в цех." }, "18:00");
+    db.entries = db.entries.filter((e) => e.at <= tashkentNow()); // записей «из будущего» не бывает
     // чтобы остаток нигде не уходил в минус
     for (const p of PLANTS) { const st = stockMap(p.id, null); for (const x of productsOf(p.id)) if (st[x.id] < 40) db.opening[`${p.id}|${x.id}`] += 90 - st[x.id] + Math.round(rnd() * 220); }
     store.set();
@@ -165,6 +178,7 @@ const Backend = (() => {
     const d = dealer(date), b = book(date), raw = ok("raw").filter((e) => inMonth(e, date)), S = (l, f) => l.reduce((a, x) => a + (+f(x) || 0), 0);
     const stock = PLANTS.map((p) => { const packs = matrix(p.id, stockMap(p.id)).total; return { plant: p.name, packs, usd: packs * d.price }; });
     const costs = {
+      salaries: payroll([1, 2], date).total / RATE,
       raw: S(raw, (e) => e.v.amount), customs: S(raw, (e) => e.v.customs) / RATE, rawExp: S(raw, (e) => sumQ(e.v.exp)) / RATE,
       repairs: S(ok("repair").filter((e) => inMonth(e, date)), (e) => e.v.cost) / RATE, expense: b.tot["расход"] / RATE,
       utilities: [...UTIL, "ассенизатор"].reduce((a, k) => a + b.tot[k], 0) / RATE, unexpected: b.tot["непредвиденные"] / RATE,
@@ -186,7 +200,43 @@ const Backend = (() => {
     return ["kg", "kwh"].map((k) => ({ k, now: now[k], was: was[k], delta: now[k] && was[k] ? (now[k] / was[k] - 1) * 100 : null }));
   }
 
+  // ---------- Табель: в жизни приход и уход даст терминал Face ID ----------
+  const shiftOf = (w) => w.team < 2 ? "день" : "ночь";
+  const planned = (w, d) => (Math.floor(Date.parse(d) / 864e5) % 4 < 2) === (w.team % 2 === 0);
+  function att(w, d) {
+    const h = (Math.imul(w.id * 7919 + Math.floor(Date.parse(d) / 864e5), 2654435761) >>> 8) % 1000, now = tashkentNow(), day = shiftOf(w) === "день";
+    if (!planned(w, d)) return { s: "off" };
+    const fixed = db.entries.some((e) => e.flow === "req" && e.status === "ok" && e.v.who === w.id && e.v.kind === "Не отметился" && e.v.date === d);
+    const free = db.entries.some((e) => e.flow === "req" && e.status === "ok" && e.v.who === w.id && ["Отгул", "Отпуск"].includes(e.v.kind) && e.v.date === d);
+    if (free) return { s: "free" };
+    if (h < 35 && !fixed && d < TODAY()) return { s: "miss" };
+    const late = h > 930 ? 14 + h % 25 : 0, half = h >= 35 && h < 75, p2 = (x) => String(x).padStart(2, "0"), base = day ? 8 : 20;
+    const tin = late ? `${p2(base)}:${p2(late)}` : `${p2(base - 1)}:${40 + h % 19}`, outH = day ? (half ? 14 : 20) : (half ? 2 : 8), tout = `${p2(outH)}:${p2(h % 17)}`;
+    const outD = !day && true ? addDays(d, 1) : d;
+    if (now.slice(0, 16) < `${d}T${tin}`) return { s: "plan", late: now.slice(0, 16) > `${d}T${p2(base)}:00` };
+    if (now.slice(0, 16) < `${outD}T${tout}`) return { s: "in", tin, isLate: !!late };
+    return { s: half ? "half" : "full", tin, tout, isLate: !!late, unit: half ? .5 : 1, hours: half ? 6 : 12 };
+  }
+  function pay(w, date) { // за месяц до date включительно
+    const r = { ...w, rate: CATS[w.cat], days: [], full: 0, half: 0, miss: 0, late: 0, hours: 0, advance: 0 };
+    for (let d = m0(date); d <= date; d = addDays(d, 1)) { const a = att(w, d); r.days.push({ d, ...a }); if (a.unit === 1) r.full++; if (a.unit === .5) r.half++; if (a.s === "miss") r.miss++; if (a.isLate) r.late++; r.hours += a.hours ?? 0; }
+    r.sum = (r.full + r.half / 2) * r.rate;
+    r.advance = ok("req").filter((e) => e.v.who === w.id && e.v.kind === "Аванс" && inMonth(e, date)).reduce((a, e) => a + +e.v.amount, 0);
+    return r;
+  }
+  function payroll(plants, date) { const rows = WORKERS.filter((w) => plants.includes(w.plant)).map((w) => pay(w, date)); return { rows, total: rows.reduce((a, r) => a + r.sum, 0) }; }
+  function cabinet() {
+    const w = WORKERS.find((x) => x.id === ME), t = TODAY(), last = addDays(m0(t), -1), sh = shiftOf(w), now = pay(w, t), was = pay(w, last);
+    const norm = Math.round((planOf(w.plant, t) ?? 0) / dim(t) / 2), all = [...was.days, ...now.days].filter((x) => x.unit).slice(-5);
+    const team = all.map((x) => ({ d: x.d, n: ok("prod").filter((e) => e.v.date === x.d && +e.v.plant === w.plant && e.v.shift === sh).reduce((a, e) => a + sumQ(e.v.qty), 0) })).filter((x) => x.n);
+    const next = Array.from({ length: 5 }, (_, i) => addDays(t, i + 1)).find((d) => planned(w, d));
+    return { w, shift: sh, now, was, norm, team, next, today: att(w, t), planned: (d) => planned(w, d),
+      news: ok("news").filter((e) => e.v.place === "Все" || e.v.place === PLANTS[w.plant - 1].name).slice(-3).reverse() };
+  }
+  const issues = () => db.entries.filter((e) => e.flow === "issue" && e.status === "ok").sort((a, b) => (a.v.state === "готово") - (b.v.state === "готово") || (a.at < b.at ? 1 : -1));
+
   const REPORT = {
+    tm: (role, date) => ({ ...payroll(viewPlants(role).map((p) => p.id), date), today: viewPlants(role).map((p) => { const l = WORKERS.filter((w) => w.plant === p.id).map((w) => ({ w, a: att(w, date) })); return { name: p.name, inn: l.filter((x) => x.a.s === "in"), was: l.filter((x) => x.a.unit), miss: l.filter((x) => x.a.s === "miss" || x.a.late) }; }) }),
     st: (role) => ({ plants: viewPlants(role).map((p) => ({ name: p.name, ...matrix(p.id, stockMap(p.id)) })) }),
     pr: (role, date) => ({
       passed: passed(date), series: series(viewPlants(role).map((p) => p.id), date),
@@ -218,7 +268,7 @@ const Backend = (() => {
   // Что человек ещё не внёс
   function todo(role) {
     const t = TODAY(), y = addDays(t, -1), out = [], has = (flow, f) => db.entries.some((e) => e.flow === flow && e.status !== "off" && f(e.v)), ps = viewPlants(role);
-    if (role === "director") for (const l of db.lines) if (!l.stopped) for (const [d, shift] of [[y, "ночь"], [t, "день"]])
+    if (role === "director") for (const l of db.lines) if (!l.stopped) for (const [d, shift] of [[y, "ночь"], ...(+tashkentNow().slice(11, 13) >= 19 ? [[t, "день"]] : [])])
       out.push({ done: has("prod", (v) => +v.line === l.id && v.date === d && v.shift === shift), text: L(`Выпуск: ${V(PLANTS[l.plant - 1].name)}, ${V(l.name)}`, `Ishlab chiqarish: ${VAL[PLANTS[l.plant - 1].name]}, ${VAL[l.name]}`), sub: `${dm(d)}, ${V(shift)}`, flow: "prod", v: { date: d, plant: l.plant, line: l.id, shift } });
     if (role === "ship") for (const p of ps) out.push({ done: has("ship", (v) => +v.plant === p.id && v.date === t) || has("noship", (v) => +v.plant === p.id && v.date === t), text: L("Отгрузки за сегодня", "Bugungi joʻnatishlar"), sub: V(p.name), flow: "ship", v: { date: t, plant: p.id } });
     if (role === "tech") for (const p of ps) out.push({ done: has("use", (v) => +v.plant === p.id && v.date === t), text: L("Расход сырья за сегодня", "Bugungi xomashyo sarfi"), sub: V(p.name), flow: "use", v: { date: t, plant: p.id } });
@@ -229,12 +279,13 @@ const Backend = (() => {
   function attention(role, date) {
     const out = [], own = role === "owner", dir = role === "director";
     const w = db.entries.filter((e) => e.status === "wait").length;
-    if ((own || dir) && w) out.push({ lvl: "warn", icon: "check", text: L(`Ждёт одобрения: ${w}`, `Tasdiq kutmoqda: ${w}`), sub: L("Цифра больше обычной", "Raqam odatdagidan katta"), go: "approve" });
+    if ((own || dir) && w) out.push({ lvl: "warn", icon: "check", text: L(`Ждёт одобрения: ${w}`, `Tasdiq kutmoqda: ${w}`), sub: L("Заявки рабочих и необычные цифры", "Ishchilar arizalari va gʻayrioddiy raqamlar"), go: "approve" });
+    const iss = issues().filter((e) => e.v.state !== "готово"); if ((own || dir || role === "tech") && iss.length) out.push({ lvl: iss.some((e) => e.v.stop === "да") ? "bad" : "warn", icon: "wrench", text: L(`Открытых неполадок: ${iss.length}`, `Ochiq nosozliklar: ${iss.length}`), sub: iss[0].v.descr, go: "issues" });
     if (own || dir || role === "tech") for (const l of db.lines) if (l.stopped) out.push({ lvl: "bad", icon: "stop", text: L(`${V(l.name)} стоит ${daysSince(l.since)} дн.`, `${VAL[l.name]} ${daysSince(l.since)} kundan beri toʻxtagan`), sub: `${V(PLANTS[l.plant - 1].name)}, ${L("с", "sana")} ${dm(l.since)}`, go: "reports-dn" });
     if (own || dir) {
       for (const p of PLANTS) { const plan = planOf(p.id, date), done = ok("prod").filter((e) => +e.v.plant === p.id && inMonth(e, date)).reduce((a, e) => a + sumQ(e.v.qty), 0); if (plan) { const pct = Math.round(done * 100 / plan), gap = passed(date) - pct; if (gap > 3) out.push({ lvl: "warn", icon: "target", text: L(`${V(p.name)} отстаёт от плана`, `${VAL[p.name]} rejadan orqada`), sub: L(`Сделано ${pct}%, прошло ${passed(date)}% месяца`, `Bajarildi ${pct}%, oyning ${passed(date)}% oʻtdi`), go: "reports-pr" }); } }
       const kg = unit(date)[0]; if (kg.delta > 5) out.push({ lvl: "warn", icon: "flask", text: L(`Сырья на упаковку больше на ${num(kg.delta, 0)}%`, `Bir upakovkaga xomashyo ${num(kg.delta, 0)}% koʻp`), sub: L(`${num(kg.now)} кг против ${num(kg.was)} кг`, `${num(kg.now)} kg, avval ${num(kg.was)} kg`), go: "home-unit" });
-      const miss = todo("director").filter((x) => !x.done).length + todo("ship").filter((x) => !x.done).length; if (own && miss) out.push({ lvl: "warn", icon: "clock", text: L(`Не внесён выпуск: ${miss}`, `Kiritilmagan ishlab chiqarish: ${miss}`), sub: todo("director").filter((x) => !x.done).map((x) => x.text.split(": ")[1] + ", " + x.sub).join("; "), go: "reports-pr" });
+      const miss = todo("director").filter((x) => !x.done).length; if (own && miss) out.push({ lvl: "warn", icon: "clock", text: L(`Не внесён выпуск: ${miss}`, `Kiritilmagan ishlab chiqarish: ${miss}`), sub: todo("director").filter((x) => !x.done).map((x) => x.text.split(": ")[1] + ", " + x.sub).join("; "), go: "reports-pr" });
     }
     return out;
   }
@@ -275,7 +326,9 @@ const Backend = (() => {
   function save(role, flow, v, editId, confirmed) {
     const warn = check(flow, v, editId);
     if (warn.length && !confirmed) return { status: "warn", warn };
-    const now = tashkentNow().slice(0, 16), status = warn.length && role !== "owner" ? "wait" : "ok";
+    const now = tashkentNow().slice(0, 16), status = flow === "req" || warn.length && role !== "owner" ? "wait" : "ok";
+    if (role === "worker") v.who = ME;
+    if (flow === "issue") v.state ??= "новая";
     if (flow === "lines") { const l = db.lines.find((x) => x.id === +v.line); l.stopped = v.state === "стоит"; l.since = l.stopped ? v.date : null; }
     let e = db.entries.find((x) => x.id === editId) ?? existing(flow, v);
     if (e) { e.log.push({ at: now, by: role, was: e.v, status: e.status }); e.v = v; e.status = status; }
@@ -287,6 +340,8 @@ const Backend = (() => {
   const saved = store.get();
   if (saved?.day === TODAY() && saved.entries) db = saved; else seed();
   return {
+    cabinet, issues, worker: (id) => WORKERS.find((w) => w.id === id),
+    issueState(role, id, state) { const e = db.entries.find((x) => x.id === id), at = tashkentNow().slice(0, 16); e.log.push({ at, by: role, was: e.v, status: e.status }); e.v = { ...e.v, state, ...(state === "готово" ? { doneAt: at } : {}) }; store.set(); },
     home, report: (role, tab, date) => { if (!ROLES[role].tabs.includes(tab)) throw new Error("no access"); return REPORT[tab](role, date); },
     check, save, existing, prevMeter, todo,
     lines: (plant) => db.lines.filter((l) => l.plant === +plant), line: (id) => db.lines.find((l) => l.id === +id),
@@ -294,7 +349,7 @@ const Backend = (() => {
     trucks: () => [...new Set(ok("ship").slice(-12).map((e) => e.v.truck))].slice(-4).reverse(),
     entry: (id) => db.entries.find((e) => e.id === id),
     // свои записи; владелец видит всё, директор — всё, что можно видеть в его отчётах
-    entries: (role) => db.entries.filter((e) => role === "owner" || e.by === role && (!ROLES[role].plant || !e.v.plant || +e.v.plant === ROLES[role].plant)).sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : b.id - a.id),
+    entries: (role) => db.entries.filter((e) => role === "owner" || e.by === role && (role !== "worker" || e.v.who === ME) && (!ROLES[role].plant || !e.v.plant || +e.v.plant === ROLES[role].plant)).sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : b.id - a.id),
     pending: () => db.entries.filter((e) => e.status === "wait"),
     setStatus(role, id, status) { const e = db.entries.find((x) => x.id === id); e.log.push({ at: tashkentNow().slice(0, 16), by: role, was: e.v, status: e.status }); e.status = status; store.set(); },
     reset() { seed(); },

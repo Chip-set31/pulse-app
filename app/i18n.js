@@ -33,6 +33,8 @@ const VAL = {
   "приход": "kirim", "расход": "chiqim", "непредвиденные": "kutilmagan", "Дилер": "Diler", "Учредители": "Taʼsischilar", "Займ": "Qarz", "Возврат": "Qaytarish", "Прочее": "Boshqa",
   "Аренда": "Ijara", "Налоги": "Soliqlar", "Банк": "Bank", "Транспорт": "Transport", "Канцтовары": "Kanstovar", "Хозтовары": "Xoʻjalik mollari", "Общее": "Umumiy", "Весь завод": "Butun zavod",
   "Оплата декларанта": "Deklarant haqi", "Склад": "Ombor", "Таможенник": "Bojxonachi", "Весы": "Tarozi", "Непредвиденные": "Kutilmagan", "Станция": "Stansiya", "Логистика": "Logistika", "Разгрузка": "Tushirish", "Досмотр": "Koʻrik",
+  "Отгул": "Javob kuni", "Отпуск": "Taʼtil", "Аванс": "Avans", "Не отметился": "Belgilanmagan", "Качество": "Sifat", "Безопасность": "Xavfsizlik", "да": "ha", "нет": "yoʻq",
+  "новая": "yangi", "в работе": "ishda", "готово": "tayyor", "Все": "Hamma", "Оператор": "Operator", "Помощник": "Yordamchi", "Упаковщик": "Qadoqlovchi", "Грузчик": "Yuk tashuvchi",
   "работает": "ishlayapti", "стоит": "toʻxtagan",
 };
 const V = (x) => x == null ? "" : LANG === "ru" ? String(x) : LANG === "uzc" ? cyr(VAL[x] ?? String(x)) : VAL[x] ?? String(x);
