@@ -8,11 +8,12 @@ const TODAY = () => tashkentNow().slice(0, 10);
 const m0 = (iso) => iso.slice(0, 8) + "01";
 const dim = (iso) => new Date(+iso.slice(0, 4), +iso.slice(5, 7), 0).getDate();
 
-const PLANTS = [{ id: 1, name: "Наноплекс" }, { id: 2, name: "Терраплекс" }];
+let PLANTS = [{ id: 1, name: "Наноплекс" }, { id: 2, name: "Терраплекс" }];
+const plantOf = (id) => PLANTS.find((p) => p.id === +id) ?? { name: "" };
 const BRANDS = ["Nanoplex", "Terraplex", "Protecto", "Neo"];
 const PRODUCTS = BRANDS.flatMap((b) => [2, 3, 5, 10].map((t) => ({ id: `${b}-${t}`, brand: b, t })));
-const productsOf = (plant) => +plant === 1 ? PRODUCTS : PRODUCTS.filter((p) => p.brand === "Terraplex" && p.t < 10);
-const MATERIALS = ["Гранулы полистирола", "Антипирен", "Тальк", "Краситель"];
+let productsOf = (plant) => +plant === 1 ? PRODUCTS : PRODUCTS.filter((p) => p.brand === "Terraplex" && p.t < 10);
+let MATERIALS = ["Гранулы полистирола", "Антипирен", "Тальк", "Краситель"];
 const EXP = { "фура": ["Оплата декларанта", "Склад", "Таможенник", "Весы", "Непредвиденные"], rail: ["Оплата декларанта", "Станция", "Склад", "Логистика", "Разгрузка", "Досмотр", "Непредвиденные"] };
 const UTIL = ["свет", "газ", "вода", "связь", "охрана", "вывоз мусора"];
 const RATE = 12100; // демо-курс
