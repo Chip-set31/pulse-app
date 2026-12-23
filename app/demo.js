@@ -1,6 +1,6 @@
 // Демо-сервер: живёт в телефоне, все цифры придуманы. Реальных данных заводов здесь нет.
-// Приложение общается с ним только через Backend.*; при подключении к базе
-// меняется этот файл, экраны остаются. Ответы report() повторяют API бота InPulse.
+// Приложение общается с ним только через Backend.*; с настоящей базой
+// вместо этого файла работает live.js, экраны те же. Ответы report() повторяют API бота InPulse.
 
 const addDays = (iso, d) => new Date(Date.parse(iso) + d * 864e5).toISOString().slice(0, 10);
 const tashkentNow = () => new Date(Date.now() + 5 * 36e5).toISOString();
@@ -36,7 +36,7 @@ const WORKERS = ["Алишер К.", "Бобур Т.", "Достон Р.", "Жа
   .map((name, i) => ({ id: i + 1, name, plant: i < 12 ? 1 : 2, team: i % 4, cat: Object.keys(CATS)[i < 4 ? 0 : i < 8 ? 1 : i < 12 ? 2 : [0, 0, 0, 0, 2, 2, 3, 3][i - 12]] }));
 const ME = 1; // в демо кабинет открыт от имени первого рабочего
 
-const Backend = (() => {
+const Demo = (() => {
   const KEY = "inpulse-demo-2";
   let db;
   const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } }, set() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* без памяти тоже работает */ } } };

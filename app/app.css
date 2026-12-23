@@ -102,10 +102,11 @@ input.x:focus,textarea.x:focus{border-color:var(--acc);outline:0}.err input.x{bo
 .team>div{display:grid;grid-template-columns:44px 1fr 52px;gap:10px;align-items:center;padding:4px 0}.team b{text-align:end}
 .ph{display:block;max-width:100%;max-height:300px;border-radius:14px;margin-top:10px}.hid{position:absolute;opacity:0;width:1px;height:1px}
 .demo{font-size:13px;color:#b7c3d9;padding-bottom:12px}
+.demo.re{display:block;padding-inline:0;min-height:36px}.busy main,.busy .hero{opacity:.45;pointer-events:none}a.role{color:#fff;text-decoration:none}
 .empty{padding:28px 0;color:var(--mute)}
 @media(max-width:380px){.q button{width:40px}.q input{width:74px}}
 @media(min-width:760px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.cols{grid-template-columns:1fr 1fr}.hero .wrap{display:grid;grid-template-columns:minmax(260px,2fr) 3fr;gap:36px;align-items:end}.chart{height:190px;margin:0}.wrap{padding-inline:28px}#sheet{align-items:center}#sheet>div{border-radius:22px}}
 @media(min-width:1000px){#app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100%}
 .side{display:flex;flex-direction:column;gap:4px;background:var(--navy);color:#fff;padding:18px 14px;position:sticky;top:0;height:100vh;border-inline-end:1px solid #223150}.side a{display:flex;gap:12px;align-items:center;padding:12px;border-radius:12px;color:#c4cfe3;text-decoration:none;font-weight:500}.side a.on{background:var(--navy2);color:#fff}.side a.add{background:var(--teal);color:#0b1426;font-weight:700;margin-block:10px}.side .brand{flex:none;display:flex;gap:10px;align-items:center;padding:0 8px 14px}
-nav.dock{display:none}main{padding-bottom:48px}.top .logo,.bar .brand{display:none}.bar{justify-content:flex-end}.bar h1{flex:1}#toast{bottom:28px}}
+nav.dock{display:none}main{padding-bottom:48px}.top .logo,.bar .brand{display:none}.bar{justify-content:flex-end}.bar h1{flex:1}#toast{bottom:28px}.bare{grid-column:1/-1}.bare .logo,.bare .brand{display:block}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

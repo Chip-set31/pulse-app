@@ -84,9 +84,11 @@ const NAV = () => [["home", "home", L("Главная", "Asosiy")], ...(R().tabs
 function shell(cur, top, body) {
   const nav = (n) => NAV().map(([h, i, t]) => `<a href="#${h}" class="${cur === h ? "on" : ""} ${h === "new" ? "add" : ""}" ${cur === h ? 'aria-current="page"' : ""}>${ic(i)}${n ? `<span>${t}</span>` : t}</a>`).join("");
   $("#app").innerHTML = `<aside class="side"><div class="brand">${LOGO}InPulse</div>${nav(1)}</aside><div><header class="top">${top}</header><main class="wrap">${body}</main></div>${cur === "form" ? "" : `<nav class="dock">${nav()}</nav>`}`;
+  if (cur === "bare") $("#app").innerHTML = `<div class="bare"><header class="top">${top}</header><main class="wrap">${body}</main></div>`;
   document.documentElement.lang = LANG === "ru" ? "ru" : "uz";
 }
-const roleBtn = () => `<button class="role" data-a="role">${ic("user")}${roleName(S.role)}${ic("down")}</button>`;
+const liveNote = () => `<button class="demo re" data-a="again">${L("Данные на", "Maʼlumot vaqti:")} ${Backend.updated()} · <u>${L("обновить", "yangilash")}</u></button>`;
+const roleBtn = () => Backend.live ? `<a class="role" href="#more">${ic("user")}${roleName(S.role)}</a>` : `<button class="role" data-a="role">${ic("user")}${roleName(S.role)}${ic("down")}</button>`;
 const brandBar = () => `<div class="wrap bar">${LOGO}<div class="brand">InPulse</div>${roleBtn()}</div>`;
 const titleBar = (t, back) => `<div class="wrap bar">${back ? `<button class="ib" data-a="back" aria-label="${L("Назад", "Orqaga")}">${ic("left")}</button>` : ""}<h1>${t}</h1>${back ? "" : roleBtn()}</div>`;
 const dateLabel = (d) => d === today() ? L("Сегодня", "Bugun") + ", " + dayName(d) : d === addDays(today(), -1) ? L("Вчера", "Kecha") + ", " + dayName(d) : dayName(d);
@@ -137,20 +139,20 @@ function viewHome() {
       <div class="leg"><span><i class="y"></i>${Cap(V("день"))} ${num(d.day)}</span><span><i class="n"></i>${Cap(V("ночь"))} ${num(d.night)}</span></div>
       ${pct == null ? "" : `<div class="plan"><div class="row"><span>${L("План месяца", "Oylik reja")}: ${num(d.month)} ${L("из", "/")} ${num(d.plan)}</span><b>${pct}%</b></div>${meter(pct, d.passed)}${L(`Прошло ${d.passed}% месяца`, `Oyning ${d.passed}% oʻtdi`)}</div>`}</div>${chart(d.series)}</div></div>`;
   } else top += `<div class="wrap" style="padding-bottom:22px"><div class="huge" style="font-size:34px;line-height:1.1">${left.length ? L(`Осталось внести: ${left.length}`, `Kiritish kerak: ${left.length}`) : d.todo.length ? L("На сегодня всё внесено", "Bugungi hammasi kiritildi") : dayName(today())}</div></div>`;
-  top += `<div class="wrap demo">${L("Демо: все цифры придуманы", "Demo: barcha raqamlar toʻqima")}</div>`;
+  top += `<div class="wrap">${Backend.live ? liveNote() : `<div class="demo">${L("Демо: все цифры придуманы", "Demo: barcha raqamlar toʻqima")}</div>`}</div>`;
 
   if (d.todo.length) b += `<section><h2>${L("Нужно внести", "Kiritish kerak")}</h2><div class="list">${d.todo.map((x, i) => x.done ? item("check", "ok", x.text, x.sub, `<span class="tag">${L("Готово", "Tayyor")}</span>`) : item(FLOWS[x.flow].i, "warn", esc(x.text), esc(x.sub), ic("right"), `data-a="todo" data-i="${i}"`)).join("")}</div>${S.role === "ship" && left.length ? `<a class="cta sec" href="#new-noship">${L("Сегодня отгрузок не было", "Bugun joʻnatish boʻlmadi")}</a>` : ""}</section>`;
   if (!R().tabs.includes("pr") && R().flows.length) b += `<section><h2>${L("Внести данные", "Maʼlumot kiritish")}</h2>${flowBtns()}</section>`;
   const att = d.attention.length ? `<section><h2>${L("Требует внимания", "Eʼtibor bering")}</h2><div class="list">${d.attention.map((x) => item(x.icon, x.lvl, esc(x.text), esc(x.sub), ic("right"), `href="#${x.go}"`)).join("")}</div></section>` : "";
   const unit = d.unit ? `<section id="unit"><h2>${L("Расход на упаковку", "Bir upakovkaga sarf")}</h2><div class="list">${d.unit.map((u) => { const bad = u.delta > 5; return `<div><span class="pill ${bad ? "warn" : ""}">${ic(u.k === "kg" ? "flask" : "bolt")}</span><span class="t"><b>${u.k === "kg" ? L("Сырьё", "Xomashyo") : L("Свет", "Elektr")}</b><span>${L("было", "avval")} ${num(u.was)}</span></span><span class="r"><b class="num" style="font-size:20px">${num(u.now)} ${u.k === "kg" ? L("кг", "kg") : L("кВт·ч", "kVt·soat")}</b><br><span class="${bad ? "warnt" : "mute"}">${u.delta == null ? "—" : (u.delta > 0 ? "+" : "−") + num(Math.abs(u.delta), 1) + "%"}</span></span></div>`; }).join("")}</div><p class="note">${L("Последние 7 дней против трёх недель до них. Рост показывает, где могут теряться деньги.", "Oxirgi 7 kun undan oldingi uch hafta bilan. Oʻsish pul qayerda yoʻqolayotganini koʻrsatadi.")}</p></section>` : "";
-  const plants = d.plants ? `<section><h2>${L("Заводы", "Zavodlar")}</h2>${d.plants.map((p) => { const pct = p.plan ? Math.round(p.month * 100 / p.plan) : 0; return `<div class="blk"><div class="row"><h3>${V(p.name)}</h3><b class="num">${num(p.day + p.night)} ${up()}</b></div>${meter(pct, d.passed)}<div class="row mute"><span>${L("За месяц", "Oy boʻyicha")} ${num(p.month)}</span><span>${pct}%</span></div></div>`; }).join("")}</section>` : "";
+  const plants = d.plants ? `<section><h2>${L("Заводы", "Zavodlar")}</h2>${d.plants.map((p) => { const pct = p.plan ? Math.round(p.month * 100 / p.plan) : 0; return `<div class="blk"><div class="row"><h3>${V(p.name)}</h3><b class="num">${num(p.day + p.night)} ${up()}</b></div>${p.plan ? meter(pct, d.passed) : ""}<div class="row mute"><span>${L("За месяц", "Oy boʻyicha")} ${num(p.month)}</span><span>${p.plan ? pct + "%" : L("план не задан", "reja berilmagan")}</span></div></div>`; }).join("")}</section>` : "";
   const T = [];
   if (d.ship) T.push(tile(L("Отгружено за сутки", "Sutkada joʻnatildi"), `${num(d.ship.day)} ${up()}`, `${L("машин", "mashina")}: ${d.ship.cars}`, "reports-sh"));
   if (d.stock != null) T.push(tile(L("На складе сейчас", "Hozir omborda"), `${num(d.stock)} ${up()}`, d.fin ? usd(d.fin.stockUsd) : L("по учёту", "hisob boʻyicha"), "reports-st"));
   if (d.dealer) T.push(tile(d.dealer.dealer.debt >= 0 ? L("Долг дилера", "Diler qarzi") : L("Аванс дилера", "Diler avansi"), usd(Math.abs(d.dealer.dealer.debt)), `${L("цена", "narx")} ${usd(d.dealer.price)}`, "reports-dl"));
   if (d.fin) T.push(tile(L("Результат месяца", "Oy natijasi"), `<span style="display:inline;font:inherit;color:inherit">${usd(d.fin.result)}</span>`, L("после затрат", "xarajatlardan keyin"), "reports-fn"));
-  if (d.raw) if (S.role === "raw") T.push(tile(L("Сырья за месяц", "Oylik xomashyo"), `${num(d.raw.tons)} ${L("т", "t")}`, `${L("поставок", "yetkazish")}: ${d.raw.n}`, "reports-rw"));
-  if (d.book && S.role === "acc") T.push(tile(L("Расходы за месяц", "Oylik chiqim"), mlrd(Object.entries(d.book).reduce((a, [k, x]) => k === "приход" ? a : a + x, 0)), L("сум", "soʻm"), "reports-bk"));
+  if (d.raw && !d.fin) T.push(tile(L("Сырья за месяц", "Oylik xomashyo"), `${num(d.raw.tons)} ${L("т", "t")}`, `${L("поставок", "yetkazish")}: ${d.raw.n}`, "reports-rw"));
+  if (d.book && !d.fin) T.push(tile(L("Расходы за месяц", "Oylik chiqim"), mlrd(Object.entries(d.book).reduce((a, [k, x]) => k === "приход" ? a : a + x, 0)), L("сум", "soʻm"), "reports-bk"));
   if (T.length) b += `<section><div class="tiles">${T.join("")}</div></section>`;
   b += d.series ? `<div class="cols"><div>${att}${plants}</div><div>${unit}</div></div>` : att;
   shell("home", top, b);
@@ -171,38 +173,39 @@ const kv = (n, x, c = "") => `<div class="row" style="padding:7px 0"><span>${n}<
 const fig = (l, x, u = "") => `<div><div class="mute">${l}</div><div class="fig" style="font-size:clamp(23px,7vw,34px)">${x} <small>${u}</small></div></div>`;
 const none = (t) => `<p class="empty">${t}</p>`;
 const sec = (h, x) => `<section><h2>${h}</h2>${x}</section>`;
+const sinceM = (m) => m.total ? `<h3 style="margin-top:18px">${L("С начала месяца", "Oy boshidan")}</h3>${matrixT(m)}` : "";
 const RENDER = {
   tm: (d) => `<div class="cols"><div>${sec(L("Кто на смене", "Kim smenada"), d.today.map((p) => `<div class="blk"><div class="row"><h3>${V(p.name)}</h3><b class="num">${p.inn.length || p.was.length} ${L("чел.", "kishi")}</b></div><p class="mute">${(p.inn.length ? p.inn : p.was).map((x) => `${esc(x.w.name)} ${x.a.tin}`).join(", ") || L("никого", "hech kim")}</p>${p.miss.length ? `<div class="alert">${ic("warn")}<span>${L("Нет отметки", "Belgi yoʻq")}: ${p.miss.map((x) => esc(x.w.name)).join(", ")}</span></div>` : ""}</div>`).join(""))}
     ${sec(L("Зарплаты за месяц", "Oylik ish haqi"), `<div class="fig">${num(d.total)} <small>${L("сум", "soʻm")}</small></div>${bars(PLANTS.map((p) => [V(p.name), d.rows.filter((r) => r.plant === p.id).reduce((a, r) => a + r.sum, 0)]), mlrd)}${bars(Object.keys(CATS).map((c) => [V(c), d.rows.filter((r) => r.cat === c).reduce((a, r) => a + r.sum, 0)]), mlrd, "alt")}`)}</div>
     ${sec(L("По людям", "Xodimlar boʻyicha"), d.rows.map((r) => `<details><summary><div class="row"><b>${esc(r.name)}</b><b class="num">${uzs(r.sum)}</b></div><div class="row mute"><span>${V(r.cat)}, ${V(PLANTS[r.plant - 1].name)}</span><span class="${r.miss ? "badt" : ""}">${num(r.full + r.half / 2)} ${L("смен", "smena")}</span></div></summary>${calendar(r)}${slip(r)}</details>`).join(""))}</div>`,
   st: (d) => `<div class="cols">${d.plants.map((p) => sec(V(p.name), `<div class="fig">${num(p.total)} <small>${up()}</small></div>${matrixT(p)}`)).join("")}</div>`,
-  pr: (d) => `<div class="cols">${d.plants.map((p) => { const pct = p.plan ? Math.round(p.month * 100 / p.plan) : 0; return sec(V(p.name), `${p.stopped.map((l) => `<div class="alert bad">${ic("stop")}<span>${V(l.name)} ${V("стоит")} ${L("с", "–")} ${dm(l.since)}, ${l.days} ${L("дн.", "kun")}</span></div>`).join("")}
+  pr: (d) => `<div class="cols">${d.plants.map((p) => { const pct = p.plan ? Math.round(p.month * 100 / p.plan) : 0; return sec(V(p.name), `${p.stopped.map((l) => `<div class="alert bad">${ic("stop")}<span>${V(l.name)} ${V("стоит")}${l.since ? ` ${L("с", "–")} ${dm(l.since)}, ${l.days} ${L("дн.", "kun")}` : ""}</span></div>`).join("")}
     <div class="pair">${fig(L("За сутки", "Sutkada"), num(p.day + p.night))}${fig(L("За месяц", "Oy boʻyicha"), num(p.month))}</div>${p.plan ? `${meter(pct, d.passed)}<p class="mute">${L(`План ${num(p.plan)}: сделано ${pct}%, прошло ${d.passed}% месяца`, `Reja ${num(p.plan)}: bajarildi ${pct}%, oyning ${d.passed}% oʻtdi`)}</p>` : ""}
-    ${p.brands.filter((b) => b.rows.some((r) => r.day + r.night)).map((b) => `<h3 style="margin-top:18px">${b.name}</h3><div class="scroll"><table><tr><th>${L("Толщина", "Qalinlik")}</th><th>${Cap(V("день"))}</th><th>${Cap(V("ночь"))}</th><th>${L("Сутки", "Sutka")}</th></tr>${b.rows.filter((r) => r.day + r.night).map((r) => `<tr><td>${r.size} ${L("см", "sm")}</td>${[r.day, r.night, r.day + r.night].map(cell).join("")}</tr>`).join("")}</table></div>`).join("")}<h3 style="margin-top:18px">${L("С начала месяца", "Oy boshidan")}</h3>${matrixT(monthMatrix(p.brands))}`); }).join("")}</div>`,
+    ${p.brands.filter((b) => b.rows.some((r) => r.day + r.night)).map((b) => `<h3 style="margin-top:18px">${b.name}</h3><div class="scroll"><table><tr><th>${L("Толщина", "Qalinlik")}</th><th>${Cap(V("день"))}</th><th>${Cap(V("ночь"))}</th><th>${L("Сутки", "Sutka")}</th></tr>${b.rows.filter((r) => r.day + r.night).map((r) => `<tr><td>${r.size} ${L("см", "sm")}</td>${[r.day, r.night, r.day + r.night].map(cell).join("")}</tr>`).join("")}</table></div>`).join("")}${sinceM(monthMatrix(p.brands))}`); }).join("")}</div>`,
   sh: (d) => `<div class="cols">${d.plants.map((p) => sec(V(p.name), `<div class="pair">${fig(L("За сутки", "Sutkada"), num(p.day.total))}${fig(L("За месяц", "Oy boʻyicha"), num(p.month.total))}</div>
     ${p.trucks.length ? `<div class="list">${p.trucks.map((t) => item("truck", "", esc(t.truck), `${t.time}, ${V(t.transport)}. ${t.items.map((x) => `${x.name} ${L("см", "sm")}: ${num(x.packs)}`).join(", ")}`, `<b class="num">${num(t.items.reduce((a, x) => a + x.packs, 0))}</b>`)).join("")}</div>` : none(p.none ? L("Отмечено: отгрузок не было.", "Belgilandi: joʻnatish boʻlmadi.") : L("За этот день отгрузок нет.", "Bu kuni joʻnatish yoʻq."))}
-    <h3 style="margin-top:18px">${L("С начала месяца", "Oy boshidan")}</h3>${matrixT(p.month)}`)).join("")}</div>`,
+    ${sinceM(p.month)}`)).join("")}</div>`,
   rw: (d) => { const t = d.rows.reduce((a, r) => a + +r.tons, 0), u = d.rows.reduce((a, r) => a + +r.amount, 0);
     return sec(L("Приход за месяц", "Oylik kirim"), d.rows.length ? `<div class="pair">${fig(L("Пришло", "Keldi"), num(t), L("т", "t"))}${fig(L("Счета", "Hisoblar"), usd(u))}</div><p class="mute">${L("Средняя цена", "Oʻrtacha narx")} ${num(u / t / 1000)} $/${L("кг", "kg")}</p>
     ${d.rows.map((r) => { const e = r.exp.reduce((a, x) => a + +x[1], 0); return `<details><summary><div class="row"><b>${dm(r.date)}, ${V(r.material)}</b><b class="num">${num(r.tons)} ${L("т", "t")}</b></div><div class="row mute"><span>${V(r.plant)}, ${V(r.transport)}</span><span class="${r.customs == null ? "warnt" : ""}">${r.customs == null ? L("нет растаможки", "bojxona yoʻq") : usd(+r.amount)}</span></div></summary>${kv(L("Цена", "Narx"), `${num(r.price)} $/${L("кг", "kg")}`)}${kv(L("Счёт-фактура", "Hisob-faktura"), usd(+r.amount))}${kv(L("Растаможка", "Bojxona"), uzs(r.customs))}${kv(L("Расход по поставке", "Yetkazish xarajati"), uzs(e))}<p class="mute">${r.exp.map((x) => `${V(x[0])} ${num(x[1])}`).join(", ")}</p></details>`; }).join("")}` : none(L("В этом месяце поставок не было.", "Bu oyda xomashyo kelmadi."))); },
-  dn: (d) => `<div class="cols"><div><section><a class="cta sec" href="#issues">${ic("wrench")}${L("Неполадки от людей", "Xodimlar xabarlari")}: ${Backend.issues().filter((e) => e.v.state !== "готово").length}</a></section>${sec(L("Линии сейчас", "Liniyalar hozir"), `<div class="list">${d.lines.map((l) => item(l.stopped ? "stop" : "check", l.stopped ? "bad" : "ok", V(l.name), V(l.plant), `<span class="tag">${l.stopped ? `${V("стоит")} ${l.days} ${L("дн.", "kun")}` : V("работает")}</span>`)).join("")}</div>`)}
+  dn: (d) => `<div class="cols"><div>${Backend.live ? "" : `<section><a class="cta sec" href="#issues">${ic("wrench")}${L("Неполадки от людей", "Xodimlar xabarlari")}: ${Backend.issues().filter((e) => e.v.state !== "готово").length}</a></section>`}${sec(L("Линии сейчас", "Liniyalar hozir"), `<div class="list">${d.lines.map((l) => item(l.stopped ? "stop" : "check", l.stopped ? "bad" : "ok", V(l.name), V(l.plant), `<span class="tag">${l.stopped ? `${V("стоит")}${l.days ? ` ${l.days} ${L("дн.", "kun")}` : ""}` : V("работает")}</span>`)).join("")}</div>`)}
     ${sec(L("Простои за месяц", "Oylik toʻxtashlar"), d.hours ? `<div class="fig">${num(d.hours)} <small>${L("часов", "soat")}</small></div>${bars(d.reasons.map(([n, x]) => [V(n), x]), (x) => `${num(x)} ${L("ч", "soat")}`, "alt")}<div class="list">${d.down.map((r) => item("clock", "", `${dm(r.date)}, ${V(r.reason)}`, `${r.line}${r.note ? ". " + esc(r.note) : ""}`, `<b class="num">${num(r.hours)} ${L("ч", "soat")}</b>`)).join("")}</div>` : none(L("Простоев не отмечено.", "Toʻxtash belgilanmagan.")))}</div>
     ${sec(L("Ремонты за месяц", "Oylik taʼmirlar"), d.repairs.length ? `<div class="list">${d.repairs.map((r) => item("wrench", "", esc(r.descr), `${dm(r.date)}, ${r.line}`, `<b class="num">${r.cost ? mlrd(+r.cost) : "—"}</b>`)).join("")}</div><p class="note">${L("Суммы в сумах.", "Summalar soʻmda.")}</p>` : none(L("Ремонтов не было.", "Taʼmir boʻlmadi.")))}</div>`,
-  dl: (d) => { const x = d.dealer; return `<div class="cols"><div>${sec(x.debt >= 0 ? L("Долг дилера", "Diler qarzi") : L("Аванс дилера", "Diler avansi"), `<div class="fig" style="font-size:44px">${usd(Math.abs(x.debt))}</div>${kv(L("Отгружено на сумму", "Joʻnatilgan summa"), usd(x.accrued))}${kv(L("Оплачено", "Toʻlangan"), usd(x.paid))}${kv(L("Цена за упаковку", "Upakovka narxi"), usd(d.price))}`)}
+  dl: (d) => { const x = d.dealer; return `<div class="cols"><div>${sec(x.debt >= 0 ? L("Долг дилера", "Diler qarzi") : L("Аванс дилера", "Diler avansi"), `<div class="fig" style="font-size:44px">${usd(Math.abs(x.debt))}</div>${kv(L("Отгружено на сумму", "Joʻnatilgan summa"), usd(x.accrued))}${kv(L("Оплачено", "Toʻlangan"), usd(x.paid))}${kv(L("Цена за упаковку", "Upakovka narxi"), usd(d.price))}${d.sales.unpriced ? `<div class="alert">${ic("warn")}<span>${L(`${num(d.sales.unpriced)} уп. отгружено до того, как внесли цену. В долг они не вошли.`, `${num(d.sales.unpriced)} up. narx kiritilishidan oldin joʻnatilgan. Qarzga kirmagan.`)}</span></div>` : ""}${x.noRate ? `<div class="alert">${ic("warn")}<span>${L(`Оплат без курса: ${x.noRate}. В расчёт не вошли.`, `Kurssiz toʻlovlar: ${x.noRate}. Hisobga kirmagan.`)}</span></div>` : ""}`)}
     ${sec(L("Продажи за месяц", "Oylik sotuv"), `<div class="pair">${fig(L("Сумма", "Summa"), usd(d.sales.month))}${fig(L("Упаковок", "Upakovka"), num(d.sales.monthPacks))}</div>${bars(d.sales.brands.map((b) => [b.name, b.sum]), usd)}`)}</div>
-    ${sec(L("Оплаты за месяц", "Oylik toʻlovlar"), `<div class="fig">${usd(x.monthPaid)}</div><div class="list">${x.payments.map((p) => item("money", "ok", p.currency === "USD" ? usd(p.amount) : uzs(p.amount), `${dm(p.date)}${p.note ? ", " + esc(p.note) : ""}`, p.currency === "USD" ? "" : `<b class="num">${usd(p.usd)}</b>`)).join("")}</div><p class="note">${L("Сумы пересчитаны в доллары по демо-курсу", "Soʻm demo kurs boʻyicha dollarga oʻtkazildi")} ${num(RATE)}.</p>`)}</div>`; },
+    ${sec(L("Оплаты за месяц", "Oylik toʻlovlar"), `<div class="fig">${usd(x.monthPaid)}</div><div class="list">${x.payments.map((p) => item("money", "ok", p.currency === "USD" ? usd(p.amount) : uzs(p.amount), `${dm(p.date)}${p.note ? ", " + esc(p.note) : ""}`, p.currency === "USD" ? "" : `<b class="num">${usd(p.usd)}</b>`)).join("")}</div><p class="note">${Backend.live ? L("Сумы пересчитаны по курсу ЦБ на день оплаты.", "Soʻm toʻlov kunidagi MB kursi boʻyicha hisoblangan.") : `${L("Сумы пересчитаны в доллары по демо-курсу", "Soʻm demo kurs boʻyicha dollarga oʻtkazildi")} ${num(RATE)}.`}</p>`)}</div>`; },
   bk: (d) => { const out = d.totals.filter(([k, x]) => k !== "приход" && x).sort((a, b) => b[1] - a[1]), inn = d.totals.find(([k]) => k === "приход")[1];
-    return `<div class="cols">${sec(L("Расходы за месяц", "Oylik chiqimlar"), `<div class="fig">${mlrd(out.reduce((a, x) => a + x[1], 0))} <small>${L("сум", "soʻm")}</small></div>${bars(out.map(([k, x]) => [Cap(V(k)), x]), mlrd)}${kv(L("Приход, кроме дилера", "Kirim, dilerdan tashqari"), uzs(inn))}`)}${sec(L("Записи", "Yozuvlar"), `<div class="list">${d.rows.map((r) => item(r.kind === "приход" ? "out" : "hand", r.kind === "приход" ? "ok" : "", Cap(V(r.kind)) + (r.category ? ", " + V(r.category) : ""), [dm(r.date), esc(r.who), esc(r.note)].filter(Boolean).join(", "), `<b class="num">${mlrd(r.amount)}</b>`)).join("") || none(L("Записей пока нет.", "Yozuvlar hali yoʻq."))}</div>`)}</div>`; },
-  fn: (d) => { const c = d.costs, N = { salaries: ["Зарплаты", "Ish haqi"], raw: ["Сырьё", "Xomashyo"], customs: ["Растаможка", "Bojxona"], rawExp: ["Расход по поставкам", "Yetkazish xarajatlari"], utilities: ["Свет, газ, охрана и прочее", "Elektr, gaz, qoʻriqlash va b."], expense: ["Расходы бухгалтерии", "Buxgalteriya chiqimlari"], repairs: ["Ремонты", "Taʼmirlar"], unexpected: ["Непредвиденные", "Kutilmagan"] };
-    return `<div class="cols"><div>${sec(L("Результат месяца", "Oy natijasi"), `<div class="fig ${d.result >= 0 ? "good" : "badt"}" style="font-size:46px">${d.result >= 0 ? "+" : ""}${usd(d.result)}</div>${kv(L("Продажи", "Sotuv"), usd(d.sales.month))}${kv(L("Затраты", "Xarajatlar"), usd(d.costTotal))}`)}
-    ${sec(L("На одну упаковку", "Bitta upakovkaga"), kv(L("Затраты", "Xarajat"), usd(d.perPack)) + kv(L("Цена дилеру", "Diler narxi"), usd(d.price)) + kv(L("Остаётся", "Qoladi"), usd(d.perPack == null ? null : d.price - d.perPack), d.price >= d.perPack ? "good" : "badt") + `<p class="note">${L("Грубо: все затраты месяца делятся на выпуск месяца.", "Taxminan: oy xarajatlari oylik ishlab chiqarishga boʻlinadi.")}</p>`)}</div>
+    return `<div class="cols">${sec(L("Расходы за месяц", "Oylik chiqimlar"), `<div class="fig">${mlrd(out.reduce((a, x) => a + x[1], 0))} <small>${L("сум", "soʻm")}</small></div>${bars(out.map(([k, x]) => [Cap(V(k)), x]), mlrd)}${kv(L("Приход, кроме дилера", "Kirim, dilerdan tashqari"), uzs(inn))}`)}${sec(L("Записи", "Yozuvlar"), `<div class="list">${d.rows.map((r) => item(r.kind === "приход" ? "out" : "hand", r.kind === "приход" ? "ok" : "", Cap(V(r.kind)) + (r.category ? ", " + V(r.category) : ""), [dm(r.date), esc(r.who), esc(r.note)].filter(Boolean).join(", "), `<b class="num">${r.currency === "USD" ? usd(r.amount) : mlrd(r.amount)}</b>`)).join("") || none(L("Записей пока нет.", "Yozuvlar hali yoʻq."))}</div>`)}</div>`; },
+  fn: (d) => { const c = d.costs ?? {}, N = { salaries: ["Зарплаты", "Ish haqi"], raw: ["Сырьё", "Xomashyo"], customs: ["Растаможка", "Bojxona"], rawExp: ["Расход по поставкам", "Yetkazish xarajatlari"], utilities: ["Свет, газ, охрана и прочее", "Elektr, gaz, qoʻriqlash va b."], expense: ["Расходы бухгалтерии", "Buxgalteriya chiqimlari"], repairs: ["Ремонты", "Taʼmirlar"], unexpected: ["Непредвиденные", "Kutilmagan"] };
+    return `<div class="cols"><div>${sec(L("Результат месяца", "Oy natijasi"), `<div class="fig ${d.result == null ? "" : d.result >= 0 ? "good" : "badt"}" style="font-size:46px">${d.result > 0 ? "+" : ""}${usd(d.result)}</div>${kv(L("Продажи", "Sotuv"), usd(d.sales.month))}${kv(L("Затраты", "Xarajatlar"), usd(d.costTotal))}${Backend.live ? `<p class="note">${d.costs ? c.salaries == null ? L("Зарплаты пока не вошли: табель ещё не подключён.", "Ish haqi hali kirmagan: tabel ulanmagan.") : "" : L("Нет курса ЦБ на этот день, затраты не посчитаны.", "Bu kunga MB kursi yoʻq, xarajatlar hisoblanmadi.")}</p>` : ""}`)}
+    ${sec(L("На одну упаковку", "Bitta upakovkaga"), kv(L("Затраты", "Xarajat"), usd(d.perPack)) + kv(L("Цена дилеру", "Diler narxi"), usd(d.price)) + kv(L("Остаётся", "Qoladi"), usd(d.perPack == null || d.price == null ? null : d.price - d.perPack), d.price >= d.perPack ? "good" : "badt") + `<p class="note">${L("Грубо: все затраты месяца делятся на выпуск месяца.", "Taxminan: oy xarajatlari oylik ishlab chiqarishga boʻlinadi.")}</p>`)}</div>
     <div>${sec(L("Куда ушли деньги", "Pul qayerga ketdi"), bars(Object.entries(c).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).map(([k, x]) => [L(...N[k]), x]), usd))}
     ${sec(L("Товар на складах", "Ombordagi mahsulot"), d.stock.map((p) => kv(`${V(p.plant)}, ${num(p.packs)} ${up()}`, usd(p.usd))).join("") + kv(L("Всего", "Jami"), usd(d.stockUsd)))}</div></div>`; },
 };
 function viewReports(tab) {
   const T = R().tabs; if (!T.length) return go("home"); if (!T.includes(tab)) tab = T.includes(S.tab) ? S.tab : T[0]; S.tab = tab;
   const d = Backend.report(S.role, tab, S.date), month = ["rw", "dn", "dl", "bk", "tm", "fn"].includes(tab);
-  shell("reports", `${titleBar(L("Отчёты", "Hisobotlar"))}<div class="wrap"><div class="tabs">${T.map((t) => `<a href="#reports-${t}" class="${t === tab ? "on" : ""}">${L(...TAB[t])}</a>`).join("")}</div>${tab === "st" ? `<div class="demo">${L("Остаток на сейчас. Демо-данные.", "Hozirgi qoldiq. Demo maʼlumotlar.")}</div>` : dateBar(month)}${tab === "pr" ? `<div style="padding-bottom:18px">${chart(d.series)}</div>` : ""}</div>`, RENDER[tab](d));
+  shell("reports", `${titleBar(L("Отчёты", "Hisobotlar"))}<div class="wrap"><div class="tabs">${T.map((t) => `<a href="#reports-${t}" class="${t === tab ? "on" : ""}">${L(...TAB[t])}</a>`).join("")}</div>${tab === "st" ? `<div class="demo">${Backend.live ? L("Остаток на сейчас", "Hozirgi qoldiq") : L("Остаток на сейчас. Демо-данные.", "Hozirgi qoldiq. Demo maʼlumotlar.")}</div>` : dateBar(month)}${Backend.live ? liveNote() : ""}${tab === "pr" ? `<div style="padding-bottom:18px">${chart(d.series)}</div>` : ""}</div>`, RENDER[tab](d));
   const on = $(".tabs .on"); if (on) on.parentNode.scrollLeft = on.offsetLeft - 60;
 }
 
@@ -297,11 +300,48 @@ function viewApprove() {
   const p = ["owner", "director"].includes(S.role) ? Backend.pending() : [];
   shell("home", titleBar(L("Ждёт одобрения", "Tasdiq kutmoqda"), 1), p.length ? p.map((e) => { const [a, b] = describe(e); return `<section><div class="mute">${roleName(e.by)}, ${dm(e.at)} ${e.at.slice(11)}</div><h2>${L(...FLOWS[e.flow].t)}: ${esc(a)}</h2><p>${esc(b)}</p>${Backend.check(e.flow, e.v, e.id).map((x) => `<div class="alert">${ic("warn")}<span>${esc(x)}</span></div>`).join("")}<div class="two"><button class="cta" data-a="yes" data-id="${e.id}">${L("Одобрить", "Tasdiqlash")}</button><button class="cta sec" data-a="no" data-id="${e.id}">${L("Отклонить", "Rad etish")}</button></div></section>`; }).join("") : none(L("Всё разобрано. Новых записей на одобрение нет.", "Hammasi koʻrib chiqildi. Tasdiq kutayotgan yozuv yoʻq.")));
 }
-function viewMore() {
+// ---------- Вход ----------
+const field = (id, l, attr, hint = "") => `<div class="f"><label for="${id}">${l}</label><input class="x" id="${id}" name="${id}" required autocapitalize="none" autocorrect="off" spellcheck="false" ${attr}>${hint ? `<p class="note">${hint}</p>` : ""}</div>`;
+function viewLogin(first, err = "") {
+  const old = Object.fromEntries([...document.querySelectorAll("#login input")].map((x) => [x.id, x.value]));
   const langs = [["ru", "Русский"], ["uz", "Oʻzbekcha"], ["uzc", "Ўзбекча"]];
-  shell("more", titleBar(L("Ещё", "Yana")), `<section><h2>${L("Язык", "Til")}</h2><div class="chips">${langs.map(([k, n]) => `<button data-a="lang" data-v="${k}" class="${LANG === k ? "on" : ""}">${n}</button>`).join("")}</div></section>
-    <div class="cols"><section><h2>${L("Кто что видит", "Kim nimani koʻradi")}</h2>${Object.entries(ROLES).map(([k, r]) => `<details><summary><div class="row"><b>${roleName(k)}</b><span class="mute">${r.plant ? V(PLANTS[r.plant - 1].name) : L("оба завода", "ikkala zavod")}</span></div></summary><p><span class="mute">${L("Видит", "Koʻradi")}:</span> ${r.tabs.map((t) => L(...TAB[t])).join(", ") || (k === "worker" ? L("только свои смены, зарплату и заявки", "faqat oʻz smenalari, ish haqi va arizalari") : L("только свои записи", "faqat oʻz yozuvlarini"))}</p><p><span class="mute">${L("Вносит", "Kiritadi")}:</span> ${r.flows.map((f) => L(...FLOWS[f].t)).join(", ") || L("ничего", "hech narsa")}</p></details>`).join("")}</section>
-    <section><h2>${L("Это пилот", "Bu pilot")}</h2><p>${L("Цифры придуманы, с базой заводов приложение ещё не связано. Всё, что вы внесёте, останется только в этом телефоне и сбросится завтра.", "Raqamlar toʻqima, ilova zavod bazasiga hali ulanmagan. Kiritganlaringiz faqat shu telefonda qoladi va ertaga tozalanadi.")}</p><div style="margin-top:14px"><button class="cta sec" data-a="reset">${ic("reset")}${L("Начать демо заново", "Demoni qaytadan boshlash")}</button></div></section></div>`);
+  shell("bare", `<div class="wrap bar">${LOGO}<div class="brand">InPulse</div></div>`, `<form class="form" id="login" data-first="${first ? 1 : ""}" novalidate><section><h1>${first ? L("Первый вход или новый пароль", "Birinchi kirish yoki yangi parol") : L("Вход", "Kirish")}</h1>
+    ${first ? `<p style="margin-top:10px">${L("Напишите боту InPulse в Telegram команду", "Telegramdagi InPulse botiga shu buyruqni yozing:")} <b>/app</b>${L(". Он пришлёт код.", ". U kod yuboradi.")}</p>${field("code", L("Код из бота", "Botdagi kod"), 'autocomplete="one-time-code" placeholder="ABCD-2345"')}` : ""}
+    ${field("user", L("Логин", "Login"), 'autocomplete="username" maxlength="20"', first ? L("Латинские буквы и цифры, от 3 знаков", "Lotin harflari va raqamlar, kamida 3 ta") : "")}
+    ${field("pass", L("Пароль", "Parol"), `type="password" autocomplete="${first ? "new-password" : "current-password"}"`, first ? L("Не короче 8 знаков. Не берите пароль от почты или Telegram.", "Kamida 8 ta belgi. Pochta yoki Telegram parolini olmang.") : "")}
+    <div role="alert">${err ? `<div class="alert bad">${ic("warn")}<span>${esc(err)}</span></div>` : ""}</div>
+    <button class="cta" style="margin-top:20px">${first ? L("Сохранить и войти", "Saqlash va kirish") : L("Войти", "Kirish")}</button>
+    <button type="button" class="cta sec" data-a="first" data-v="${first ? "" : 1}" style="margin-top:10px">${first ? L("У меня уже есть логин", "Menda login bor") : L("Первый вход или забыли пароль", "Birinchi kirish yoki parolni unutdingizmi")}</button></section>
+    <section><div class="chips">${langs.map(([k, n]) => `<button type="button" data-a="lang" data-v="${k}" class="${LANG === k ? "on" : ""}">${n}</button>`).join("")}</div><button type="button" class="cta sec" data-a="demo" style="margin-top:14px">${L("Посмотреть демо без входа", "Kirmasdan demoni koʻrish")}</button></section></form>`);
+  for (const k in old) if ($("#" + k)) $("#" + k).value = old[k];
+}
+async function signIn(form) {
+  const first = !!form.dataset.first, v = (k) => $("#" + k)?.value ?? "", b = $("button.cta", form); if (b.disabled) return;
+  b.disabled = true; b.textContent = L("Вхожу…", "Kirilmoqda…");
+  try { await Live.enter({ action: first ? "activate" : "login", login: v("user").trim(), password: v("pass"), code: v("code") }); await goLive(); } catch (e) { viewLogin(first, e.message); }
+}
+async function goLive() { await Live.start(); Backend = Live; S.role = "live"; S.date = startDate(); S.tab = null; mem.set("demo", null); $("#app").innerHTML = ""; go("home"); }
+function goDemo() { Backend = Demo; S.role = ROLES[mem.get("role")] ? mem.get("role") : "owner"; S.date = startDate(); $("#app").innerHTML = ""; go("home"); }
+function out(err) { Backend = Demo; Live.leave(); viewLogin(false, err); }
+// Экран ждёт данные: прежний бледнеет, а если показать нечего, говорим «Загружаю»
+let turn = 0;
+function pending(wait, keep) {
+  const my = ++turn; closeSheet();
+  if ($("#app main") && !$("#login")) $("#app").classList.add("busy"); else shell("home", brandBar(), none(L("Загружаю…", "Yuklanmoqda…")));
+  wait.then(() => my === turn && render(keep), (e) => { if (my !== turn) return; if (e.login) return out(L("Вход устарел. Войдите ещё раз.", "Kirish eskirdi. Qaytadan kiring."));
+    $("#app").classList.remove("busy"); shell(location.hash.startsWith("#reports") ? "reports" : "home", titleBar(L("Нет данных", "Maʼlumot yoʻq")), `<section><div class="alert bad">${ic("warn")}<span>${esc(e.message)}</span></div><button class="cta" data-a="again">${L("Попробовать ещё раз", "Yana urinish")}</button></section>`); });
+}
+
+function viewMoreLive() {
+  shell("more", titleBar(L("Ещё", "Yana")), `<div class="cols"><div><section><h2>${L("Вы вошли", "Siz kirdingiz")}</h2><p style="font-size:22px;font-weight:700">${roleName("live")}</p><p class="mute">${Live.me().roles.map((r) => V(Cap(r))).join(", ")}</p><p style="margin-top:12px"><span class="mute">${L("Видите", "Koʻrasiz")}:</span> ${R().tabs.map((t) => L(...TAB[t])).join(", ")}</p></section>${langSec()}</div>
+    <section><h2>${L("Как внести данные", "Maʼlumot kiritish")}</h2><p>${L("Пока через бота InPulse в Telegram. Внесённое там сразу видно здесь.", "Hozircha Telegramdagi InPulse boti orqali. U yerda kiritilgani shu yerda darhol koʻrinadi.")}</p><button class="cta sec" data-a="demo" style="margin-top:14px">${L("Открыть демо новых функций", "Yangi funksiyalar demosi")}</button><button class="cta sec" data-a="out" style="margin-top:10px">${L("Выйти", "Chiqish")}</button></section></div>`);
+}
+const langSec = () => `<section><h2>${L("Язык", "Til")}</h2><div class="chips">${[["ru", "Русский"], ["uz", "Oʻzbekcha"], ["uzc", "Ўзбекча"]].map(([k, n]) => `<button data-a="lang" data-v="${k}" class="${LANG === k ? "on" : ""}">${n}</button>`).join("")}</div></section>`;
+function viewMore() {
+  if (Backend.live) return viewMoreLive();
+  shell("more", titleBar(L("Ещё", "Yana")), `${langSec()}
+    <div class="cols"><section><h2>${L("Кто что видит", "Kim nimani koʻradi")}</h2>${Object.entries(ROLES).filter(([k]) => k !== "live").map(([k, r]) => `<details><summary><div class="row"><b>${roleName(k)}</b><span class="mute">${r.plant ? V(PLANTS[r.plant - 1].name) : L("оба завода", "ikkala zavod")}</span></div></summary><p><span class="mute">${L("Видит", "Koʻradi")}:</span> ${r.tabs.map((t) => L(...TAB[t])).join(", ") || (k === "worker" ? L("только свои смены, зарплату и заявки", "faqat oʻz smenalari, ish haqi va arizalari") : L("только свои записи", "faqat oʻz yozuvlarini"))}</p><p><span class="mute">${L("Вносит", "Kiritadi")}:</span> ${r.flows.map((f) => L(...FLOWS[f].t)).join(", ") || L("ничего", "hech narsa")}</p></details>`).join("")}</section>
+    <section><h2>${L("Это пилот", "Bu pilot")}</h2><p>${L("Цифры придуманы, с базой заводов приложение ещё не связано. Всё, что вы внесёте, останется только в этом телефоне и сбросится завтра.", "Raqamlar toʻqima, ilova zavod bazasiga hali ulanmagan. Kiritganlaringiz faqat shu telefonda qoladi va ertaga tozalanadi.")}</p><div style="margin-top:14px"><button class="cta sec" data-a="reset">${ic("reset")}${L("Начать демо заново", "Demoni qaytadan boshlash")}</button>${LIVE_OK ? `<button class="cta" data-a="login" style="margin-top:10px">${L("Войти с настоящими данными", "Haqiqiy maʼlumotlar bilan kirish")}</button>` : ""}</div></section></div>`);
 }
 
 // ---------- Всплывающие окна ----------
@@ -312,9 +352,10 @@ function toast(t, undo) { undoFn = undo; $("#toast").innerHTML = `<span>${t}</sp
 
 // ---------- Действия ----------
 const A = {
-  role: () => sheet(`<h2>${L("Посмотреть как", "Kim sifatida koʻrish")}</h2><div class="list">${Object.keys(ROLES).map((k) => item("user", k === S.role ? "ok" : "", roleName(k), ROLES[k].flows.map((f) => L(...FLOWS[f].t)).slice(0, 3).join(", ") || L("только смотрит", "faqat koʻradi"), k === S.role ? ic("check") : "", `data-a="setRole" data-v="${k}"`)).join("")}</div>`),
+  role: () => sheet(`<h2>${L("Посмотреть как", "Kim sifatida koʻrish")}</h2><div class="list">${Object.keys(ROLES).filter((k) => k !== "live").map((k) => item("user", k === S.role ? "ok" : "", roleName(k), ROLES[k].flows.map((f) => L(...FLOWS[f].t)).slice(0, 3).join(", ") || L("только смотрит", "faqat koʻradi"), k === S.role ? ic("check") : "", `data-a="setRole" data-v="${k}"`)).join("")}</div>`),
   setRole: (d) => { S.role = d.v; mem.set("role", d.v); S.date = startDate(); S.filter = "all"; S.more = null; closeSheet(); go("home"); },
-  lang: (d) => { LANG = d.v; mem.set("lang", d.v); render(); },
+  lang: (d) => { LANG = d.v; mem.set("lang", d.v); if ($("#login")) viewLogin(!!$("#login").dataset.first); else render(); },
+  first: (d) => viewLogin(!!d.v), login: () => Live.active() ? begin() : viewLogin(), demo: () => { mem.set("demo", 1); goDemo(); }, again: () => { if (Backend.live) { Live.refresh(); render(1); } else begin(); }, out: () => out(""),
   day: (d) => { const x = addDays(S.date, +d.d); if (x <= today() && x >= addDays(m0(today()), -31)) { S.date = x; render(1); } },
   to: (d) => { S.date = d.d; render(1); },
   pick: () => { sheet(`<h2>${L("Выберите день", "Kunni tanlang")}</h2><input class="x" type="date" id="pickd" value="${S.date}" max="${today()}" min="${m0(addDays(m0(today()), -1))}"><button class="cta" data-a="picked" style="margin-top:12px">${L("Показать", "Koʻrsatish")}</button>`); },
@@ -342,7 +383,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-a]"); if (b && !b.disabled) A[b.dataset.a](b.dataset);
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
-document.addEventListener("submit", (e) => { e.preventDefault(); submit(false); });
+document.addEventListener("submit", (e) => { e.preventDefault(); if (e.target.id === "login") signIn(e.target); else submit(false); });
 document.addEventListener("change", (e) => {
   const t = e.target;
   if ("day" in t.dataset && F) F.v.date = t.value || today();
@@ -360,8 +401,12 @@ async function shrink(file) {
   const url = URL.createObjectURL(file), img = new Image(); img.src = url;
   try { await img.decode(); const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = img.width * k; c.height = img.height * k; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", .7); } finally { URL.revokeObjectURL(url); }
 }
-const startDate = () => ["owner", "director"].includes(S.role) ? addDays(today(), -1) : today();
+const startDate = () => ["owner", "director"].includes(S.role) || Backend.live && R().tabs.includes("pr") ? addDays(today(), -1) : today();
 function render(keep) {
+  turn++; $("#app").classList.remove("busy");
+  try { draw(keep); } catch (e) { if (e instanceof Promise) pending(e, keep); else throw e; }
+}
+function draw(keep) {
   const [view, sub] = location.hash.slice(1).split("-"), y = scrollY;
   closeSheet();
   if (view === "new" && FLOWS[sub] && R().flows.includes(sub)) openForm(sub);
@@ -369,12 +414,19 @@ function render(keep) {
     if (view === "reports") viewReports(sub);
     else if (view === "new" && R().flows.length) shell("new", titleBar(L("Что внести?", "Nima kiritamiz?")), `<section>${flowBtns()}</section>`);
     else if (view === "log" && R().flows.length) viewLog();
-    else if (view === "more") viewMore(); else if (view === "approve") viewApprove(); else if (view === "issues") viewIssues(); else viewHome();
+    else if (view === "more") viewMore(); else if (view === "approve" && !Backend.live) viewApprove(); else if (view === "issues" && !Backend.live) viewIssues(); else viewHome();
   }
   if (view === "home" && sub === "unit") $("#unit")?.scrollIntoView(); else scrollTo(0, keep ? y : 0);
 }
+// Вошёл — настоящие данные; выбрал демо — демо; иначе экран входа
+async function begin() {
+  if (!Live.active()) return LIVE_OK && !mem.get("demo") ? viewLogin() : render();
+  shell("bare", brandBar().replace(roleBtn(), ""), none(L("Загружаю…", "Yuklanmoqda…")));
+  try { await goLive(); } catch (e) { if (e.login) return out(L("Вход устарел. Войдите ещё раз.", "Kirish eskirdi. Qaytadan kiring."));
+    shell("bare", brandBar().replace(roleBtn(), ""), `<section><div class="alert bad">${ic("warn")}<span>${esc(e.message)}</span></div><button class="cta" data-a="again">${L("Попробовать ещё раз", "Yana urinish")}</button></section>`); }
+}
 S.date = startDate();
-addEventListener("hashchange", () => render());
-render();
+addEventListener("hashchange", () => { if (!$("#login")) render(); });
+begin();
 if ("serviceWorker" in navigator && location.hostname.endsWith("github.io")) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
